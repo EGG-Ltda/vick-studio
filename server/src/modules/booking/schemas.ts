@@ -1,6 +1,5 @@
 import z from 'zod'
 import { WorkingDaySchema, ClockSchema } from '../availability/schemas'
-import { PasswordSchema } from '@/core/user'
 
 export function validCpf(value: string): boolean {
   if (!/^\d{11}$/.test(value) || /^(\d)\1+$/.test(value)) return false
@@ -34,18 +33,17 @@ export const RegistrationSchema = z.object({
     .min(3)
     .max(255)
     .refine((name) => name.split(/\s+/).length > 1, 'Full name is required'),
-  birthDate: BirthDateSchema,
+  birthDate: BirthDateSchema.optional(),
   cpf: CpfSchema,
   phone: z
     .string()
     .transform((value) => value.replace(/[()\-\s+]/g, ''))
     .pipe(z.string().regex(/^\d{10,13}$/)),
-  email: z.email().trim().toLowerCase().max(255),
-  password: PasswordSchema,
+  email: z.string().trim().toLowerCase().pipe(z.email().max(255)),
 })
 export const LoginSchema = z.object({
-  email: z.email().trim().toLowerCase(),
-  password: z.string().min(1).max(100),
+  cpf: CpfSchema,
+  email: z.string().trim().toLowerCase().pipe(z.email().max(255)),
 })
 export const SettingsSchema = z
   .object({

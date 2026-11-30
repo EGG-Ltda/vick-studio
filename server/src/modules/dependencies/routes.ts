@@ -49,11 +49,24 @@ export default async function routes(app: FastifyInstance) {
     '/customer/booking-groups',
     { config: { rateLimit: { max: 20, timeWindow: '1 minute' } } },
     async (req, res) => {
-      const a = await s.booking.session(req.cookies.customerSession),
+      const a = await s.booking.session(req.cookies.customerSession, true),
         p = GroupSchema.safeParse(req.body)
       if (!p.success || p.data.customerId)
         invalid('Invalid linked booking data.')
-      return ok(res, await s.create(a, p.data))
+      await s.booking.authorizeNewRequest(
+        a,
+        req.cookies.customerSession,
+        'group',
+        p.data.requestKey,
+      )
+      const orders = await s.create(a, p.data)
+      return ok(res, {
+        id: orders.id,
+        bookings: orders.bookings.map(
+          ({ customerId, customerName, employeeUserId, ...order }: any) =>
+            order,
+        ),
+      })
     },
   )
   app.post(

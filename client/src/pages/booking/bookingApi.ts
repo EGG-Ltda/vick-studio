@@ -31,13 +31,7 @@ export type BookingCatalog = {
   treatments: BookingTreatment[]
   employees: BookingEmployee[]
 }
-export type CustomerSession = {
-  id: number
-  customerId: number
-  name: string
-  email: string
-  phone: string
-}
+export type CustomerSession = { identified: true; scope: 'booking' }
 export type BookingSlot = {
   shortNotice: boolean
   shortNoticeHours: number
@@ -79,6 +73,7 @@ export async function bookingRequest<T>(
   options?: RequestInit,
 ): Promise<T> {
   const response = await fetch(`/api${path}`, {
+    cache: 'no-store',
     credentials: 'include',
     ...options,
     headers: {

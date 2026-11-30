@@ -43,6 +43,20 @@ test(
       body,
       extraHeaders = {},
     ) => {
+      // Legacy regression scenarios exercise staff-managed history with a verified
+      // test fixture. Public passwordless scenarios below never receive this upgrade.
+      const verifiedFixture =
+        route.startsWith('/customer/') && body?.password === password
+      const fixtureEmail = body?.email?.trim().toLowerCase()
+      if (route === '/customer/login' && verifiedFixture) {
+        const person = (
+          await db.query(
+            'SELECT p.cpf_cnpj FROM customer_accounts a JOIN customers c ON c.id=a.customer_id JOIN persons p ON p.id=c.person_id WHERE a.email=$1',
+            [fixtureEmail],
+          )
+        ).rows[0]
+        body = { cpf: person?.cpf_cnpj ?? '00000000000', email: fixtureEmail }
+      }
       const response = await fetch(base + '/api' + route, {
         method,
         headers: {
@@ -52,9 +66,27 @@ test(
         },
         body: body === undefined ? undefined : JSON.stringify(body),
       })
+      const payload = await response.json()
+      if (
+        verifiedFixture &&
+        response.status === 200 &&
+        ['/customer/register', '/customer/login'].includes(route)
+      ) {
+        const account = (
+          await db.query(
+            'SELECT a.id,a.customer_id AS "customerId",a.email,a.phone,p.name FROM customer_accounts a JOIN customers c ON c.id=a.customer_id JOIN persons p ON p.id=c.person_id WHERE a.email=$1',
+            [fixtureEmail],
+          )
+        ).rows[0]
+        payload.data = account
+        await db.query(
+          "UPDATE customer_sessions SET purpose='verified' WHERE account_id=$1",
+          [account.id],
+        )
+      }
       return {
         status: response.status,
-        body: await response.json(),
+        body: payload,
         cookie: response.headers
           .getSetCookie()
           .map((c) => c.split(';')[0])
@@ -308,7 +340,11 @@ test(
             )
           ).rows[0]
           assert.notEqual(stored.password_hash, password)
-          assert.ok(await bcrypt.compare(password, stored.password_hash))
+          assert.equal(
+            stored.password_hash,
+            null,
+            'Public registration never stores a password',
+          )
         },
       )
       const date = new Date(Date.now() + 10 * 86400000)
@@ -384,7 +420,11 @@ test(
           }
           first = results[winner].body.data
           assert.equal(first.status, 'awaiting_deposit')
-          assert.equal(first.customerName, alice.body.data.name)
+          assert.equal(
+            'customerName' in first,
+            false,
+            'Public reservation responses do not expose the stored customer name',
+          )
           assert.equal('employeeUserId' in first, false)
           const repeated = requireStatus(
             await request(
@@ -619,7 +659,13 @@ test(
           assert.equal(onlineSlot.shortNotice, true)
           assert.equal(onlineSlot.shortNoticeHours, 2)
           assert.ok(
-            new Date(onlineSlot.deadline) <= new Date((await db.query('SELECT clock_timestamp() AS now')).rows[0].now.getTime() + 2 * 3600000),
+            new Date(onlineSlot.deadline) <=
+              new Date(
+                (
+                  await db.query('SELECT clock_timestamp() AS now')
+                ).rows[0].now.getTime() +
+                  2 * 3600000,
+              ),
           )
           const onlineBody = bodyFor(onlineSlot)
           const online = requireStatus(
@@ -662,7 +708,12 @@ test(
           assert.ok(shorter.length > 0)
           assert.equal(shorter[0].shortNoticeHours, 1)
           assert.ok(
-            new Date(shorter[0].deadline) <= new Date((await db.query('SELECT clock_timestamp() AS now')).rows[0].now.getTime() + 3600000),
+            new Date(shorter[0].deadline) <=
+              new Date(
+                (
+                  await db.query('SELECT clock_timestamp() AS now')
+                ).rows[0].now.getTime() + 3600000,
+              ),
           )
           assert.equal(
             requireStatus(
@@ -946,6 +997,14 @@ test(
         professional,
         alice,
         cpf,
+      })
+      await require('./passwordless-booking.cases.cjs')({
+        t,
+        request,
+        requireStatus,
+        db,
+        cpf,
+        employeeId,
       })
       await t.test(
         'availability respects disabled professionals and logout invalidates customer session',

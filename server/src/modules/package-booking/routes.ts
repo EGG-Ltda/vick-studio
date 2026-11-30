@@ -17,9 +17,18 @@ export default async function routes(app: FastifyInstance) {
     container.get(databaseServiceId),
     container.get(unitOfWorkServiceId),
   )
-  const parse = <T>(schema: z.ZodType<T>, value: unknown): T => {
+  const parse = <T>(
+    schema: z.ZodType<T>,
+    value: unknown,
+    bookingOnly = false,
+  ): T => {
     const p = schema.safeParse(value)
     if (!p.success) bookingError('Invalid package selection.')
+    if (bookingOnly && (p.data as { purchaseId?: number }).purchaseId)
+      bookingError(
+        'Para utilizar pacotes já adquiridos, entre em contato com o Studio.',
+        403,
+      )
     return p.data
   }
   app.addHook('onRequest', async (req) => {
@@ -40,24 +49,37 @@ export default async function routes(app: FastifyInstance) {
     '/customer/package-plan',
     { config: { rateLimit: { max: 120, timeWindow: '1 minute' } } },
     async (req, res) => {
-      const a = await s.booking.session(req.cookies.customerSession)
+      const a = await s.booking.session(req.cookies.customerSession, true)
       res.header('Cache-Control', 'no-store')
-      return ok(res, await s.preview(a, parse(PackageSelection, req.body)))
+      return ok(
+        res,
+        await s.preview(
+          a,
+          parse(PackageSelection, req.body, a.purpose === 'booking'),
+        ),
+      )
     },
   )
   app.post(
     '/customer/package-reservations',
     { config: { rateLimit: { max: 20, timeWindow: '1 minute' } } },
     async (req, res) => {
-      const a = await s.booking.session(req.cookies.customerSession)
-      return ok(res, await s.reserve(a, parse(PackageReservation, req.body)))
+      const a = await s.booking.session(req.cookies.customerSession, true)
+      const data = parse(PackageReservation, req.body, a.purpose === 'booking')
+      await s.booking.authorizeNewRequest(
+        a,
+        req.cookies.customerSession,
+        'package-reservation',
+        data.requestKey,
+      )
+      return ok(res, await s.reserve(a, data))
     },
   )
   app.post(
     '/customer/package-slots',
     { config: { rateLimit: { max: 120, timeWindow: '1 minute' } } },
     async (req, res) => {
-      const a = await s.booking.session(req.cookies.customerSession)
+      const a = await s.booking.session(req.cookies.customerSession, true)
       const d = parse(
         PackageSelection.safeExtend({
           key: z.string().max(60),
@@ -65,6 +87,7 @@ export default async function routes(app: FastifyInstance) {
           date: z.iso.date(),
         }),
         req.body,
+        a.purpose === 'booking',
       )
       const c = await container.get(databaseServiceId).getClient()
       try {

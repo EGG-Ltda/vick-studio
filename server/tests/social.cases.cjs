@@ -25,7 +25,7 @@ module.exports = async ({
   const png =
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl6lN8AAAAASUVORK5CYII='
   await t.test(
-    'social: mandatory valid birth date and scoped birthday alerts on the salon day',
+    'social: validates supplied birth dates and scopes birthday alerts on the salon day',
     async () => {
       const registration = {
         name: 'Data Invalida',
@@ -34,7 +34,7 @@ module.exports = async ({
         email: 'birth@example.test',
         password: 'Test-password-123',
       }
-      await send('/customer/register', registration, '', 400)
+      await send('/customer/register', { ...registration, phone: '' }, '', 400)
       await send(
         '/customer/register',
         { ...registration, birthDate: '2999-01-01' },
@@ -178,7 +178,8 @@ module.exports = async ({
         promotionId: promotion.id,
         expectedPrice: promotion.price,
         expectedConditions: promotion.conditions,
-        expectedValidUntil: catalog.items.find(p=>p.id===promotion.id).validUntil,
+        expectedValidUntil: catalog.items.find((p) => p.id === promotion.id)
+          .validUntil,
         requestKey: randomUUID(),
         appointments: [
           { treatmentId: 1, employeeId, startsAt: date(6) + 'T09:00:00-03:00' },
@@ -310,17 +311,23 @@ module.exports = async ({
         ),
       )
       const before = purchase.validUntil
-      await db.query('UPDATE promotions SET validity_months=2 WHERE id=$1',[promotion.id])
-      const changedPromotion=(await get('/public/promotions', '').then(result=>result.items)).find(p=>p.id===promotion.id)
-      assert.equal(changedPromotion.validityMonths,2)
-      assert.ok(new Date(changedPromotion.validUntil)>new Date(before))
+      await db.query('UPDATE promotions SET validity_months=2 WHERE id=$1', [
+        promotion.id,
+      ])
+      const changedPromotion = (
+        await get('/public/promotions', '').then((result) => result.items)
+      ).find((p) => p.id === promotion.id)
+      assert.equal(changedPromotion.validityMonths, 2)
+      assert.ok(new Date(changedPromotion.validUntil) > new Date(before))
       assert.equal(
         (await get('/customer/packages', alice.cookie)).find(
           (p) => p.id === purchase.id,
         ).validUntil,
         before,
       )
-      await db.query('UPDATE promotions SET validity_months=1 WHERE id=$1',[promotion.id])
+      await db.query('UPDATE promotions SET validity_months=1 WHERE id=$1', [
+        promotion.id,
+      ])
       await db.query(
         "UPDATE salon_treatments SET name='Catálogo alterado depois',price=300 WHERE id=1",
       )

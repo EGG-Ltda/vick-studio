@@ -48,35 +48,42 @@ export default async function bookingRoutes(app: FastifyInstance) {
     secure: process.env.NODE_ENV === 'production',
     sameSite: 'strict' as const,
     path: '/api/customer',
-    maxAge: 7 * 86400,
+    maxAge: 1800,
   }
   async function loginSession(account: any, res: FastifyReply) {
     const token = await service.createSession(account.id)
     res.setCookie('customerSession', token, cookieOptions)
-    return ok(res, account)
+    res.header('Cache-Control', 'no-store')
+    return ok(res, { identified: true, scope: 'booking' })
   }
-  async function customer(req: FastifyRequest) {
-    return service.session(req.cookies.customerSession)
+  async function customer(req: FastifyRequest, allowBookingOnly = false) {
+    return service.session(req.cookies.customerSession, allowBookingOnly)
   }
   const admin = { preHandler: [authHook, salonAdminHook] }
   const limited = { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }
   app.post('/customer/register', limited, async (req, res) => {
     const data = RegistrationSchema.safeParse(req.body)
     if (!data.success)
-      bookingError(
-        'Provide a valid full name, CPF, birth date, phone, email and password (8–32 characters).',
-      )
+      bookingError('Informe nome completo, CPF, telefone e e-mail válidos.')
     return loginSession(await service.register(data.data), res)
   })
   app.post('/customer/login', limited, async (req, res) => {
     const data = LoginSchema.safeParse(req.body)
-    if (!data.success) bookingError('Invalid email or password.', 401)
+    if (!data.success)
+      bookingError(
+        'Confira o CPF e o e-mail informados. Se precisar de ajuda, entre em contato com o Studio.',
+        401,
+      )
     return loginSession(
-      await service.login(data.data.email, data.data.password),
+      await service.login(data.data.cpf, data.data.email),
       res,
     )
   })
-  app.get('/customer/session', async (req, res) => ok(res, await customer(req)))
+  app.get('/customer/session', async (req, res) => {
+    await customer(req, true)
+    res.header('Cache-Control', 'no-store')
+    return ok(res, { identified: true, scope: 'booking' })
+  })
   app.post('/customer/logout', async (req, res) => {
     await service.logout(req.cookies.customerSession)
     res.clearCookie('customerSession', { path: '/api/customer' })
@@ -121,7 +128,7 @@ export default async function bookingRoutes(app: FastifyInstance) {
     depositDeadline: z.iso.datetime({ offset: true }).optional(),
   })
   app.get('/customer/slots', async (req, res) => {
-    await customer(req)
+    await customer(req, true)
     const parsed = slotQuery.safeParse(req.query)
     if (!parsed.success || parsed.data.depositDeadline)
       bookingError('Invalid availability query.')
@@ -138,11 +145,18 @@ export default async function bookingRoutes(app: FastifyInstance) {
     '/customer/bookings',
     { config: { rateLimit: { max: 20, timeWindow: '1 minute' } } },
     async (req, res) => {
-      const account = await customer(req)
+      const account = await customer(req, true)
       const parsed = BookingSchema.safeParse(req.body)
       if (!parsed.success) bookingError('Invalid reservation data.')
+      await service.authorizeNewRequest(
+        account,
+        req.cookies.customerSession,
+        'booking',
+        parsed.data.requestKey,
+      )
       const booking = await service.create(parsed.data, account)
-      const { employeeUserId, ...publicBooking } = booking
+      const { employeeUserId, customerId, customerName, ...publicBooking } =
+        booking
       return ok(res, publicBooking)
     },
   )

@@ -7,8 +7,8 @@ import { ProcedureChoice } from '../dependencies/GroupBooking'
 import type { Plan, Choice } from '../dependencies/GroupBooking'
 import { ruleText } from '../dependencies/ruleText'
 import { packageSet, packageSlotAllowed } from './packageSelection'
-import { packageUseLabel, minimumPackagePayment } from './socialApi'
-import type { Promotion, PackagePurchase } from './socialApi'
+import { minimumPackagePayment } from './socialApi'
+import type { Promotion } from './socialApi'
 import './social.css'
 type Preview = {
   terms: {
@@ -363,47 +363,36 @@ export function PackageBooking({
   onSelectionChange: (v: boolean) => void
 }) {
   const [items, setItems] = useState<Promotion[]>([]),
-    [purchases, setPurchases] = useState<PackagePurchase[]>([]),
-    [selected, setSelected] = useState(() => {
-      const id = sessionStorage.getItem('bookingPackage')
-      return id ? 'new:' + id : ''
-    }),
+    [selected, setSelected] = useState(
+      () => sessionStorage.getItem('bookingPackage') ?? '',
+    ),
     [error, setError] = useState(''),
     [loading, setLoading] = useState(true),
     [revision, setRevision] = useState(0),
     [result, setResult] = useState<Result | null>(null)
   useEffect(() => {
     const c = new AbortController()
-    Promise.all([
-      bookingRequest<{ items: Promotion[] }>('/public/promotions', {
-        signal: c.signal,
-      }),
-      bookingRequest<PackagePurchase[]>('/customer/packages', {
-        signal: c.signal,
-      }),
-    ])
-      .then(([p, owned]) => {
+    bookingRequest<{ items: Promotion[] }>('/public/promotions', {
+      signal: c.signal,
+    })
+      .then((p) => {
         if (!c.signal.aborted) {
           setItems(p.items)
-          setPurchases(owned)
           setError('')
-          setLoading(false)
         }
       })
       .catch((e) => {
-        if (!c.signal.aborted) {
-          setError(e.message)
-          setLoading(false)
-        }
+        if (!c.signal.aborted) setError(e.message)
+      })
+      .finally(() => {
+        if (!c.signal.aborted) setLoading(false)
       })
     return () => c.abort()
   }, [revision])
-  const promotion = items.find((p) => selected === 'new:' + p.id),
-    purchase = purchases.find((p) => selected === 'owned:' + p.id),
-    active = !!promotion || !!purchase
-  useEffect(() => onSelectionChange(active), [active, onSelectionChange])
-  const remaining = purchases.filter(
-    (p) => !p.expired && p.uses?.some((u) => u.state === 'available'),
+  const promotion = items.find((p) => String(p.id) === selected)
+  useEffect(
+    () => onSelectionChange(!!promotion),
+    [promotion, onSelectionChange],
   )
   return (
     <section className="package-booking">
@@ -413,39 +402,17 @@ export function PackageBooking({
       {error && (
         <p role="alert" className="booking-error">
           {error}
-          <button type="button" onClick={() => setRevision((r) => r + 1)}>
+          <button
+            type="button"
+            onClick={() => {
+              setLoading(true)
+              setRevision((r) => r + 1)
+            }}
+          >
             Tentar novamente
           </button>
         </p>
       )}
-      {remaining.map((p) => (
-        <aside className="package-balance" key={p.id}>
-          <h3>Você ainda tem cuidados disponíveis</h3>
-          <p>
-            {p.title}:{' '}
-            {Object.entries(
-              p.uses
-                .filter((u) => u.state === 'available')
-                .reduce<
-                  Record<string, number>
-                >((counts, u) => ({ ...counts, [u.name]: (counts[u.name] ?? 0) + 1 }), {}),
-            )
-              .map(([name, count]) => `${count} atendimento(s) de ${name}`)
-              .join(' e ')}
-            .
-          </p>
-          <p>Validade: {bookingDate(p.validUntil)}.</p>
-          <button
-            type="button"
-            onClick={() => {
-              setSelected('owned:' + p.id)
-              setResult(null)
-            }}
-          >
-            Agendar utilizações restantes
-          </button>
-        </aside>
-      ))}
       <label>
         Como deseja agendar?
         <SalonSelect
@@ -456,44 +423,34 @@ export function PackageBooking({
           }}
         >
           <option value="">Prefiro agendar serviços avulsos</option>
-          {remaining.map((p) => (
-            <option value={'owned:' + p.id} key={'owned' + p.id}>
-              Usar saldo · {p.title}
-            </option>
-          ))}
           {items.map((p) => (
-            <option value={'new:' + p.id} key={'new' + p.id}>
+            <option value={p.id} key={p.id}>
               {p.title} · {money(p.price)}
             </option>
           ))}
         </SalonSelect>
       </label>
       {promotion && (
-        <p className="package-contents">
-          Inclui{' '}
-          {promotion.items
-            .map((i) => `${i.quantity} atendimento(s) de ${i.name}`)
-            .join(' e ')}
-          .
-        </p>
-      )}
-      {active && (
-        <PackageWizard
-          key={selected}
-          catalog={catalog}
-          selection={
-            promotion
-              ? { promotionId: promotion.id }
-              : { purchaseId: purchase!.id }
-          }
-          onBooked={(r) => {
-            setResult(r)
-            setSelected('')
-            sessionStorage.removeItem('bookingPackage')
-            setRevision((v) => v + 1)
-            onBooked()
-          }}
-        />
+        <>
+          <p className="package-contents">
+            Inclui{' '}
+            {promotion.items
+              .map((i) => i.quantity + ' atendimento(s) de ' + i.name)
+              .join(' e ')}
+            .
+          </p>
+          <PackageWizard
+            key={selected}
+            catalog={catalog}
+            selection={{ promotionId: promotion.id }}
+            onBooked={(r) => {
+              setResult(r)
+              setSelected('')
+              sessionStorage.removeItem('bookingPackage')
+              onBooked()
+            }}
+          />
+        </>
       )}
       {result && (
         <section className="package-confirmation" role="status">
@@ -525,35 +482,10 @@ export function PackageBooking({
           </p>
         </section>
       )}
-      {!loading && !!purchases.length && (
-        <details className="package-balance-summary">
-          <summary>Resumo dos meus pacotes</summary>
-          {purchases.map((p) => (
-            <article key={p.id}>
-              <h3>{p.title}</h3>
-              <p>
-                Validade: {bookingDate(p.validUntil)} ·{' '}
-                {p.expired ? 'Encerrada' : 'Em vigor'}
-              </p>
-              <p>
-                Total {money(p.price)} · pago {money(p.totalPaid)}.
-              </p>
-              <p>
-                {Object.entries(
-                  p.uses?.reduce<Record<string, number>>(
-                    (v, u) => ({ ...v, [u.state]: (v[u.state] ?? 0) + 1 }),
-                    {},
-                  ) ?? {},
-                ).map(([state, count]) => (
-                  <span key={state}>
-                    {count} {packageUseLabel(state)} ·{' '}
-                  </span>
-                ))}
-              </p>
-            </article>
-          ))}
-        </details>
-      )}
+      <p className="booking-note">
+        Para agendar utilizações de um pacote já adquirido, entre em contato com
+        o Studio.
+      </p>
     </section>
   )
 }

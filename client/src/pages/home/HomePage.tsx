@@ -138,7 +138,7 @@ function HomePage() {
       <section className="home-about home-content-section" id="sobre" aria-labelledby="about-title" tabIndex={-1}>
         <div className="home-section-heading">
           <span className="home-section-kicker">Sobre o estúdio</span>
-          <h2 id="about-title">Um tempo para você.<br />Um cuidado em cada detalhe.</h2>
+          <h2 id="about-title">Um tempo para você. Um cuidado em cada detalhe.</h2>
         </div>
         <div className="home-about-copy">
           <p>No Vick Florez, beleza e bem-estar fazem parte do mesmo momento: aquele que você reserva para cuidar de si.</p>
@@ -150,14 +150,17 @@ function HomePage() {
       <section className="home-contact home-content-section" id="contato" aria-labelledby="contact-title" tabIndex={-1}>
         <div className="home-section-heading">
           <span className="home-section-kicker">Contato e localização</span>
-          <h2 id="contact-title">Seu próximo momento<br />começa aqui.</h2>
+          <h2 id="contact-title">Seu próximo momento começa aqui.</h2>
           <p>Escolha o seu cuidado e planeje a sua visita ao Vick Florez.</p>
         </div>
         <div className="home-contact-grid">
           <article className="home-contact-card">
+            <div className="home-contact-card-heading">
             <svg className="home-contact-icon" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
               <path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z" /><circle cx="12" cy="10" r="2.5" />
             </svg>
+              <span className="home-section-kicker">Nossa localização</span>
+            </div>
             <h3>Onde estamos</h3>
             {studioContact.address ? <>
               <address>{studioContact.address}</address>
@@ -175,7 +178,13 @@ function HomePage() {
             </> : <p>A localização do estúdio será disponibilizada em breve.</p>}
           </article>
           <article className="home-contact-card">
-            <span className="home-section-kicker">Vamos conversar?</span>
+            <div className="home-contact-card-heading">
+              <svg className="home-contact-icon" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5 9 9 0 0 1-4-.9L3 21l1.9-5.5a9 9 0 0 1-.9-4A8.5 8.5 0 0 1 12.5 3H13a8.5 8.5 0 0 1 8 8v.5Z" />
+                <path d="M8 10h8M8 14h5" />
+              </svg>
+              <span className="home-section-kicker">Vamos conversar?</span>
+            </div>
             <h3>Estamos por aqui</h3>
             <p>Para escolher seu serviço e reservar um horário, acesse nosso agendamento online.</p>
             <div className="home-contact-links">

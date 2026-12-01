@@ -5,6 +5,7 @@ import type { PublicTreatment } from '../../core/api/treatments'
 import { useNavigate } from 'react-router-dom'
 import vickFlorezLogo from '../../assets/vick-florez-logo.webp'
 import { routePaths } from '../../routes/routePaths'
+import { studioContact } from './studioContact'
 
 function HomePage() {
   const navigate = useNavigate()
@@ -134,8 +135,63 @@ function HomePage() {
         </div>
       </section>
       <PublicPromotions />
-      <section className="home-anchor-section" id="sobre" aria-label="Sobre" />
-      <footer className="home-anchor-section" id="contato" aria-label="Contato" />
+      <section className="home-about home-content-section" id="sobre" aria-labelledby="about-title" tabIndex={-1}>
+        <div className="home-section-heading">
+          <span className="home-section-kicker">Sobre o estúdio</span>
+          <h2 id="about-title">Um tempo para você.<br />Um cuidado em cada detalhe.</h2>
+        </div>
+        <div className="home-about-copy">
+          <p>No Vick Florez, beleza e bem-estar fazem parte do mesmo momento: aquele que você reserva para cuidar de si.</p>
+          <p>Nosso estúdio é um convite para desacelerar e valorizar o seu estilo, com atenção às suas escolhas em cada atendimento. Queremos que você se sinta acolhida, do primeiro contato ao seu próximo horário.</p>
+          <a className="home-text-link" href="#servicos">Conheça nossos serviços <span aria-hidden="true">↗</span></a>
+        </div>
+      </section>
+
+      <section className="home-contact home-content-section" id="contato" aria-labelledby="contact-title" tabIndex={-1}>
+        <div className="home-section-heading">
+          <span className="home-section-kicker">Contato e localização</span>
+          <h2 id="contact-title">Seu próximo momento<br />começa aqui.</h2>
+          <p>Escolha o seu cuidado e planeje a sua visita ao Vick Florez.</p>
+        </div>
+        <div className="home-contact-grid">
+          <article className="home-contact-card">
+            <svg className="home-contact-icon" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+              <path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z" /><circle cx="12" cy="10" r="2.5" />
+            </svg>
+            <h3>Onde estamos</h3>
+            {studioContact.address ? <>
+              <address>{studioContact.address}</address>
+              <iframe
+                className="home-location-map"
+                title="Localização do Vick Florez no Google Maps"
+                src={studioContact.mapsEmbedUrl!}
+                width="600"
+                height="280"
+                loading="lazy"
+                referrerPolicy="no-referrer-when-downgrade"
+                allowFullScreen
+              />
+              <a className="home-text-link" href={studioContact.mapsUrl!} target="_blank" rel="noopener noreferrer">Ver localização no mapa <span aria-hidden="true">↗</span><span className="visually-hidden"> (abre em nova aba)</span></a>
+            </> : <p>A localização do estúdio será disponibilizada em breve.</p>}
+          </article>
+          <article className="home-contact-card">
+            <span className="home-section-kicker">Vamos conversar?</span>
+            <h3>Estamos por aqui</h3>
+            <p>Para escolher seu serviço e reservar um horário, acesse nosso agendamento online.</p>
+            <div className="home-contact-links">
+              {studioContact.whatsappUrl && <a className="home-text-link" href={studioContact.whatsappUrl} target="_blank" rel="noopener noreferrer">WhatsApp: {studioContact.phone}<span className="visually-hidden"> (abre em nova aba)</span></a>}
+              {studioContact.email && <a className="home-text-link" href={`mailto:${studioContact.email}`}>{studioContact.email}</a>}
+              {studioContact.instagram && <a className="home-text-link" href={`https://www.instagram.com/${studioContact.instagram}/`} target="_blank" rel="noopener noreferrer">Instagram: @{studioContact.instagram}<span className="visually-hidden"> (abre em nova aba)</span></a>}
+            </div>
+            <button className="home-primary-action" type="button" onClick={goToServices}>Agendar meu horário <span aria-hidden="true">→</span></button>
+          </article>
+        </div>
+      </section>
+
+      <footer className="home-footer">
+        <span>Vick Florez · Cuidado, beleza e bem-estar.</span>
+        <a className="home-text-link" href="#home-title">Voltar ao início <span aria-hidden="true">↑</span></a>
+      </footer>
     </main>
   )
 }

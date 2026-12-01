@@ -43,6 +43,7 @@ function HomePage() {
 
   return (
     <main className="public-home-page">
+      <div className="home-layout">
       <svg className="home-art" viewBox="0 0 1024 577" preserveAspectRatio="none" aria-hidden="true">
         <defs>
           <linearGradient id="home-ribbon-wine" x1="0" y1="0" x2="0.72" y2="1">
@@ -95,7 +96,11 @@ function HomePage() {
         </nav>
         <div className="home-header-actions">
           <button className="home-primary-action home-header-booking" type="button" onClick={goToServices}>
-            Agendar Agora <span aria-hidden="true">→</span>
+            Agendar Agora
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <rect x="3" y="5" width="18" height="16" rx="2" />
+              <path d="M16 3v4M8 3v4M3 11h18m-13 4h2m4 0h2m-8 3h2" />
+            </svg>
           </button>
           <button
             className="home-salon-action"
@@ -192,7 +197,13 @@ function HomePage() {
               {studioContact.email && <a className="home-text-link" href={`mailto:${studioContact.email}`}>{studioContact.email}</a>}
               {studioContact.instagram && <a className="home-text-link" href={`https://www.instagram.com/${studioContact.instagram}/`} target="_blank" rel="noopener noreferrer">Instagram: @{studioContact.instagram}<span className="visually-hidden"> (abre em nova aba)</span></a>}
             </div>
-            <button className="home-primary-action" type="button" onClick={goToServices}>Agendar meu horário <span aria-hidden="true">→</span></button>
+            <button className="home-primary-action" type="button" onClick={goToServices}>
+              Agendar meu horário
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <rect x="3" y="5" width="18" height="16" rx="2" />
+                <path d="M16 3v4M8 3v4M3 11h18m-13 4h2m4 0h2m-8 3h2" />
+              </svg>
+            </button>
           </article>
         </div>
       </section>
@@ -201,6 +212,7 @@ function HomePage() {
         <span>Vick Florez · Cuidado, beleza e bem-estar.</span>
         <a className="home-text-link" href="#home-title">Voltar ao início <span aria-hidden="true">↑</span></a>
       </footer>
+      </div>
     </main>
   )
 }

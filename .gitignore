@@ -2,6 +2,7 @@
 
 /client/node_modules
 /client/dist
+/client/.env_example
 
 /server/.env
 /server/node_modules

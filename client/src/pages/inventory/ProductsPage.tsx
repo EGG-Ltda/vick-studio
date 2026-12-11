@@ -97,7 +97,7 @@ export default function ProductsPage() {
       <header className="dashboard-view-header">
         <div>
           <span className="salon-eyebrow">Cada detalhe, bem cuidado</span>
-          <h1>Produtos</h1>
+          <h1>Estoque</h1>
           <p>Estoque, cortesias e fornecedores em um só lugar.</p>
         </div>
         {tab === 'products' && allowed(user, 'products.manage') && (
@@ -114,7 +114,7 @@ export default function ProductsPage() {
           </button>
         )}
       </header>
-      <nav className="inventory-tabs" aria-label="Seções de Produtos">
+      <nav className="inventory-tabs" aria-label="Seções de Estoque">
         <button
           aria-current={tab === 'products' ? 'page' : undefined}
           onClick={() => changeTab('products')}

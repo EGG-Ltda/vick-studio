@@ -10,18 +10,13 @@ import {
   brl,
   dateLabel,
 } from './financeApi'
-import type { FinanceOptions, PendingTreatment } from './financeApi'
+import type { PendingTreatment } from './financeApi'
 
-export type FinanceEntryKind = 'treatment' | 'product' | 'sale'
 export default function FinanceEntryForm({
-  kind,
-  options,
   pending,
   onClose,
   onSaved,
 }: {
-  kind: FinanceEntryKind
-  options: FinanceOptions
   pending: PendingTreatment[]
   onClose: () => void
   onSaved: () => void
@@ -29,11 +24,7 @@ export default function FinanceEntryForm({
   const dialog = useRef<HTMLDialogElement>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const [name, setName] = useState('')
-  const [price, setPrice] = useState('')
   const [itemId, setItemId] = useState('')
-  const [employeeId, setEmployeeId] = useState('')
-  const [customerId, setCustomerId] = useState('')
   const [date, setDate] = useState(localDate(new Date()))
   const [quantity, setQuantity] = useState('1')
   const [discount, setDiscount] = useState('0')
@@ -47,41 +38,19 @@ export default function FinanceEntryForm({
     setBusy(true)
     setError('')
     try {
-      let path: string
-      let body: unknown
-      if (kind === 'product') {
-        path = 'products'
-        body = { name, priceCents: inputCents(price) }
-      } else if (kind === 'treatment') {
-        path = 'treatments'
-        body = {
-          scheduleItemId: Number(itemId),
-          performedOn: date,
-          quantity: Number(quantity),
-          discountCents: inputCents(discount),
-          ...(actualStart
-            ? { actualStartedAt: new Date(actualStart).toISOString() }
-            : {}),
-          ...(actualEnd
-            ? { actualEndedAt: new Date(actualEnd).toISOString() }
-            : {}),
-        }
-      } else {
-        path = 'sales'
-        body = {
-          employeeId: Number(employeeId),
-          ...(customerId ? { customerId: Number(customerId) } : {}),
-          soldOn: date,
-          items: [
-            {
-              productId: Number(itemId),
-              quantity: Number(quantity),
-              discountCents: inputCents(discount),
-            },
-          ],
-        }
+      const body = {
+        scheduleItemId: Number(itemId),
+        performedOn: date,
+        quantity: Number(quantity),
+        discountCents: inputCents(discount),
+        ...(actualStart
+          ? { actualStartedAt: new Date(actualStart).toISOString() }
+          : {}),
+        ...(actualEnd
+          ? { actualEndedAt: new Date(actualEnd).toISOString() }
+          : {}),
       }
-      await financeRequest(path, { method: 'POST', body: JSON.stringify(body) })
+      await financeRequest('treatments', { method: 'POST', body: JSON.stringify(body) })
       onSaved()
     } catch (cause) {
       setError(
@@ -91,12 +60,6 @@ export default function FinanceEntryForm({
       setBusy(false)
     }
   }
-  const title =
-    kind === 'product'
-      ? 'Cadastrar produto'
-      : kind === 'sale'
-        ? 'Registrar venda de produto'
-        : 'Confirmar procedimento realizado'
   return (
     <dialog
       ref={dialog}
@@ -108,158 +71,86 @@ export default function FinanceEntryForm({
       aria-labelledby="finance-entry-title"
     >
       <form onSubmit={submit}>
-        <h2 id="finance-entry-title">{title}</h2>
-        {kind === 'product' ? (
-          <>
-            <label>
-              Nome do produto
-              <SalonInput
-                autoFocus
-                required
-                maxLength={255}
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-              />
-            </label>
-            <label>
-              Preço (R$)
-              <SalonInput
-                required
-                type="number"
-                min="0"
-                max="10000000"
-                step="0.01"
-                value={price}
-                onChange={(e) => setPrice(e.target.value)}
-              />
-            </label>
-          </>
-        ) : (
-          <>
-            <label>
-              {kind === 'sale' ? 'Produto' : 'Item do atendimento'}
-              <SalonSelect
-                autoFocus
-                required
-                value={itemId}
-                onChange={(e) => setItemId(e.target.value)}
-              >
-                <option value="">Selecione</option>
-                {kind === 'sale'
-                  ? options.products.map((item) => (
-                      <option value={item.id} key={item.id}>
-                        {item.name} · {brl(item.priceCents)}
-                      </option>
-                    ))
-                  : pending.map((item) => (
-                      <option value={item.id} key={item.id}>
-                        #{item.scheduleId} · {dateLabel(item.date)}{' '}
-                        {item.date.slice(11)} · {item.customer} ·{' '}
-                        {item.employee} · {item.treatment} ·{' '}
-                        {brl(inputCents(item.price))}
-                      </option>
-                    ))}
-              </SalonSelect>
-            </label>
-            {kind === 'treatment' && !pending.length && (
-              <p role="status">
-                Nenhum item pendente no período selecionado. Cadastre um
-                atendimento real na agenda.
-              </p>
-            )}
-            {kind === 'sale' && (
-              <>
-                <label>
-                  Funcionário
-                  <SalonSelect
-                    required
-                    value={employeeId}
-                    onChange={(e) => setEmployeeId(e.target.value)}
-                  >
-                    <option value="">Selecione</option>
-                    {options.employees.map((item) => (
-                      <option key={item.id} value={item.id}>
-                        {item.name}
-                      </option>
-                    ))}
-                  </SalonSelect>
-                </label>
-                <label>
-                  Cliente
-                  <SalonSelect
-                    value={customerId}
-                    onChange={(e) => setCustomerId(e.target.value)}
-                  >
-                    <option value="">Não informado</option>
-                    {options.customers.map((item) => (
-                      <option key={item.id} value={item.id}>
-                        {item.name}
-                      </option>
-                    ))}
-                  </SalonSelect>
-                </label>
-              </>
-            )}
-            <label>
-              Data da realização
-              <SalonInput
-                required
-                type="date"
-                max={localDate(new Date())}
-                value={date}
-                onChange={(e) => setDate(e.target.value)}
-              />
-            </label>
-            <label>
-              Quantidade
-              <SalonInput
-                required
-                type="number"
-                min="1"
-                max="10000"
-                value={quantity}
-                onChange={(e) => setQuantity(e.target.value)}
-              />
-            </label>
-            <label>
-              Desconto total deste item (R$)
-              <SalonInput
-                required
-                type="number"
-                min="0"
-                step="0.01"
-                value={discount}
-                onChange={(e) => setDiscount(e.target.value)}
-              />
-            </label>
-            {kind === 'treatment' && (
-              <>
-                <p>
-                  O preço é o registrado no agendamento. Confirme somente itens
-                  efetivamente realizados. Divida descontos gerais entre os
-                  itens antes de confirmar, sem repetir o desconto.
-                </p>
-                <label>
-                  Início real (opcional)
-                  <SalonInput
-                    type="datetime-local"
-                    value={actualStart}
-                    onChange={(e) => setActualStart(e.target.value)}
-                  />
-                </label>
-                <label>
-                  Fim real (opcional)
-                  <SalonInput
-                    type="datetime-local"
-                    required={!!actualStart}
-                    value={actualEnd}
-                    onChange={(e) => setActualEnd(e.target.value)}
-                  />
-                </label>
-              </>
-            )}
-          </>
+        <h2 id="finance-entry-title">Confirmar procedimento realizado</h2>
+        <label>
+          Item do atendimento
+          <SalonSelect
+            autoFocus
+            required
+            value={itemId}
+            onChange={(e) => setItemId(e.target.value)}
+          >
+            <option value="">Selecione</option>
+            {pending.map((item) => (
+              <option value={item.id} key={item.id}>
+                #{item.scheduleId} · {dateLabel(item.date)}{' '}
+                {item.date.slice(11)} · {item.customer} ·{' '}
+                {item.employee} · {item.treatment} ·{' '}
+                {brl(inputCents(item.price))}
+              </option>
+            ))}
+          </SalonSelect>
+        </label>
+        {!pending.length && (
+          <p role="status">
+            Nenhum item pendente no período selecionado. Cadastre um
+            atendimento real na agenda.
+          </p>
         )}
+        <label>
+          Data da realização
+          <SalonInput
+            required
+            type="date"
+            max={localDate(new Date())}
+            value={date}
+            onChange={(e) => setDate(e.target.value)}
+          />
+        </label>
+        <label>
+          Quantidade
+          <SalonInput
+            required
+            type="number"
+            min="1"
+            max="10000"
+            value={quantity}
+            onChange={(e) => setQuantity(e.target.value)}
+          />
+        </label>
+        <label>
+          Desconto total deste item (R$)
+          <SalonInput
+            required
+            type="number"
+            min="0"
+            step="0.01"
+            value={discount}
+            onChange={(e) => setDiscount(e.target.value)}
+          />
+        </label>
+        <p>
+          O preço é o registrado no agendamento. Confirme somente itens
+          efetivamente realizados. Divida descontos gerais entre os
+          itens antes de confirmar, sem repetir o desconto.
+        </p>
+        <label>
+          Início real (opcional)
+          <SalonInput
+            type="datetime-local"
+            value={actualStart}
+            onChange={(e) => setActualStart(e.target.value)}
+          />
+        </label>
+        <label>
+          Fim real (opcional)
+          <SalonInput
+            type="datetime-local"
+            required={!!actualStart}
+            value={actualEnd}
+            onChange={(e) => setActualEnd(e.target.value)}
+          />
+        </label>
         {error && (
           <p className="finance-error" role="alert">
             {error}

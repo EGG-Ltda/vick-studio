@@ -166,6 +166,19 @@ export default async function routes(app: FastifyInstance) {
       await service.settle(req.authUser, parse(SettlementSchema, req.body)),
     ),
   )
+  app.get('/inventory/sales/payment-methods', secured, async (req, res) => {
+    service.requireWalkInSale(req.authUser)
+    return ok(res, (await service.query(
+      'SELECT id,name FROM payment_methods WHERE removed_at IS NULL ORDER BY name',
+    )).rows)
+  })
+  app.post<{ Params: { id: string } }>('/inventory/products/:id/sales', secured, async (req, res) =>
+    ok(res, await service.sellWalkIn(req.authUser, id(req.params.id), parse(z.object({
+      quantity: z.number().int().min(1).max(10000),
+      methodId: z.number().int().positive(),
+      requestKey: z.uuid(),
+    }), req.body))),
+  )
   app.get('/inventory/payment-methods', secured, async (req, res) => {
     service.finance(req.authUser)
     return ok(

@@ -83,17 +83,7 @@ export class FinanceService {
         }
       }
       const customers=insights.customers.map((row)=>({...row,receivedCents:ownerUserId?null:received.get(row.id)??0}))
-      const products: (typeof insights.products[number]&{stock:number|null})[]=insights.products.map((row)=>({...row,stock:null as number|null}))
-      if (!ownerUserId) {
-        const catalog=(await client.query(`SELECT id,name,stock FROM inventory_products
-          WHERE ($1='' OR strpos(lower(name),lower($1))>0)`,[filter.search])).rows
-        for(const product of catalog) {
-          const row=products.find((item)=>item.id===`inventory:${product.id}`)
-          if(row)row.stock=product.stock
-          else if(!filter.employeeId)products.push({id:`inventory:${product.id}`,name:product.name,...buildInsights([]).summary,stock:product.stock})
-        }
-      }
-      return { ...insights,products,customers,productivity:{minutes:productivity.minutes,hourlyCents:productivity.hourlyCents,ticketCents:productivity.ticketCents},
+      return { ...insights,customers,productivity:{minutes:productivity.minutes,hourlyCents:productivity.hourlyCents,ticketCents:productivity.ticketCents},
         previous:{...previous,...before},scope:ownerUserId ? 'own' : 'salon' }
     })
   }

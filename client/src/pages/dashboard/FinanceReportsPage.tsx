@@ -5,7 +5,6 @@ import type {FormEvent} from 'react'
 import {financeRequest,financeQuery,exportFinanceCsv,brl,localDate,dateLabel} from './financeApi'
 import type {FinanceFilters,FinanceAccess,FinanceOptions,FinanceReport,PendingTreatment} from './financeApi'
 import FinanceEntryForm from './FinanceEntryForm'
-import type {FinanceEntryKind} from './FinanceEntryForm'
 
 function initialFilters():FinanceFilters {
   const now=new Date()
@@ -23,7 +22,7 @@ export default function FinanceReportsPage() {
   const [revision,setRevision]=useState(0)
   const [exporting,setExporting]=useState(false)
   const [mutating,setMutating]=useState(false)
-  const [entry,setEntry]=useState<FinanceEntryKind|null>(null)
+  const [entry,setEntry]=useState(false)
   const [pending,setPending]=useState<PendingTreatment[]>([])
   useEffect(()=>{
     let current=true
@@ -44,9 +43,9 @@ export default function FinanceReportsPage() {
   },[access,filters,revision])
   function apply(event:FormEvent){event.preventDefault();setError('');setLoading(true);setReport(null);setFilters({...draft,page:0})}
   function refresh(){setLoading(true);setError('');setRevision(value=>value+1)}
-  async function openEntry(kind:FinanceEntryKind){
+  async function openEntry(){
     setError('');setMutating(true)
-    try{if(kind==='treatment')setPending(await financeRequest(`pending?${financeQuery(filters)}`));setEntry(kind)}
+    try{setPending(await financeRequest(`pending?${financeQuery(filters)}`));setEntry(true)}
     catch(cause){setError((cause as Error).message)}finally{setMutating(false)}
   }
   async function reverse(category:'treatments'|'sales',id:number){
@@ -59,8 +58,7 @@ export default function FinanceReportsPage() {
   }
   return <section className="dashboard-view finance-view">
     <header className="dashboard-view-header"><div><h1>Produção e vendas</h1><p>Registros de procedimentos realizados e produtos vendidos.</p></div>
-      <div className="schedule-actions">{access?.write&&<><button disabled={mutating||loading||!options} onClick={()=>void openEntry('treatment')}>Confirmar procedimento</button>
-        <button disabled={mutating||!options} onClick={()=>void openEntry('product')}>Cadastrar produto</button><button disabled={mutating||!options} onClick={()=>void openEntry('sale')}>Registrar venda</button></>}
+      <div className="schedule-actions">{access?.write&&<><button disabled={mutating||loading||!options} onClick={()=>void openEntry()}>Confirmar procedimento</button></>}
         {access?.export&&<button className="primary-button" disabled={exporting||loading||!report} onClick={async()=>{setExporting(true);setError('');try{await exportFinanceCsv(filters)}catch(cause){setError((cause as Error).message)}finally{setExporting(false)}}}>{exporting?'Exportando…':'Exportar CSV'}</button>}</div>
     </header>
     {error&&<p role="alert" className="finance-error">{error} <button onClick={refresh}>Tentar novamente</button></p>}
@@ -72,18 +70,18 @@ export default function FinanceReportsPage() {
       {!loading&&report&&<>
         <p>Período: {dateLabel(filters.start)} a {dateLabel(filters.end)} · {report.recordTotal} registros</p>
         <section className="finance-panel"><h2>Procedimentos e produtos registrados</h2>
-          <p>Os itens concluídos da Agenda e os produtos da comanda entram automaticamente. Os indicadores e rankings estão na aba Insights.</p>
+          <p>Os itens concluídos da Agenda e os produtos da comanda entram automaticamente. Cadastre e movimente produtos em Estoque. Os indicadores e rankings estão na aba Insights.</p>
           <div className="users-table-wrapper"><table className="users-table"><thead><tr>{['Data','Funcionário','Cliente','Tipo','Procedimento ou produto','Quantidade','Valor bruto','Desconto','Valor final',...(access.write?['Ações']:[])].map(title=><th key={title} scope="col">{title}</th>)}</tr></thead>
             <tbody>{!report.records.length?<tr><td colSpan={access.write?10:9}>Nenhum registro para os filtros selecionados.</td></tr>:report.records.map(row=><tr key={row.source+':'+row.id}>
               <td>{dateLabel(row.date)}</td><td>{row.employee}</td><td>{row.customer}</td><td>{row.kind==='procedure'?'Procedimento':'Produto'}</td><td>{row.item}</td><td>{row.quantity}</td><td className="finance-number">{brl(row.grossCents)}</td><td className="finance-number">{brl(row.discountCents)}</td><td className="finance-number">{brl(row.finalCents)}</td>
-              {access.write&&<td>{row.kind==='procedure'&&row.id>0?<button disabled={mutating} onClick={()=>void reverse('treatments',row.id)} aria-label={`Estornar ${row.item} de ${row.customer}`}>Estornar</button>:<small>{row.orderId?`Comanda #${row.orderId}`:`Venda #${row.saleId}`}</small>}</td>}</tr>)}</tbody></table></div>
+              {access.write&&<td>{row.kind==='procedure'&&row.id>0?<button disabled={mutating} onClick={()=>void reverse('treatments',row.id)} aria-label={`Estornar ${row.item} de ${row.customer}`}>Estornar</button>:<small>{row.orderId?`Comanda #${row.orderId}`:row.saleId?`Venda #${row.saleId}`:row.kind==="product"?"Venda avulsa":"—"}</small>}</td>}</tr>)}</tbody></table></div>
           <nav className="users-pagination" aria-label="Paginação dos registros"><button disabled={!filters.page||mutating} onClick={()=>{setLoading(true);setFilters({...filters,page:filters.page-1})}}>Anterior</button>
             <span>Página {filters.page+1} · {report.recordTotal} registros</span><button disabled={(filters.page+1)*report.pageSize>=report.recordTotal||mutating} onClick={()=>{setLoading(true);setFilters({...filters,page:filters.page+1})}}>Próxima</button></nav>
         </section>
-        {access.write&&report.sales.some(sale=>sale.id>0)&&<details className="finance-panel"><summary>Estornar vendas de produtos</summary>{report.sales.filter(sale=>sale.id>0).map(sale=><p key={sale.id}>Venda #{sale.id} · {dateLabel(sale.date)} <button disabled={mutating} onClick={()=>void reverse('sales',sale.id)}>Estornar venda #{sale.id}</button></p>)}</details>}
+        {access.write&&report.sales.some(sale=>sale.id>0)&&<details className="finance-panel"><summary>Estornar vendas avulsas antigas</summary>{report.sales.filter(sale=>sale.id>0).map(sale=><p key={sale.id}>Venda #{sale.id} · {dateLabel(sale.date)} <button disabled={mutating} onClick={()=>void reverse('sales',sale.id)}>Estornar venda #{sale.id}</button></p>)}</details>}
       </>}
     </>}
     {!access&&loading&&<p role="status">Verificando acesso…</p>}
-    {entry&&options&&<FinanceEntryForm key={entry} kind={entry} options={options} pending={pending} onClose={()=>setEntry(null)} onSaved={()=>{setEntry(null);setNotice('Registro salvo com sucesso.');refresh()}}/>}
+    {entry&&options&&<FinanceEntryForm pending={pending} onClose={()=>setEntry(false)} onSaved={()=>{setEntry(false);setNotice('Registro salvo com sucesso.');refresh()}}/>}
   </section>
 }

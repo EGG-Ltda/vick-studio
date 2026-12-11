@@ -3,7 +3,7 @@ import { container } from '@/di/bindings'
 import { authHook } from '@/shared/middlewares/auth'
 import { ok, fail } from '@/shared/utils/response'
 import { FinanceService } from '../finance/service'
-import { financeFilterSchema, completeTreatmentSchema, productSchema, productSaleSchema, financeError } from '@/core/finance'
+import { financeFilterSchema, completeTreatmentSchema, financeError } from '@/core/finance'
 import z from 'zod'
 import { financeAccessHook, financeReportAccess } from '@/shared/middlewares/finance'
 import { can, salonWide } from '@/core/access'
@@ -63,8 +63,6 @@ export default async function financeRoutes(app: FastifyInstance) {
     }
   }
   app.post('/finance-reports/treatments',write,async(req,res)=>writeResult(()=>service.repository.complete(parse(completeTreatmentSchema,req.body),Number(req.tokenPayload.sub)),res))
-  app.post('/finance-reports/products',write,async(req,res)=>writeResult(()=>service.repository.createProduct(parse(productSchema,req.body)),res))
-  app.post('/finance-reports/sales',write,async(req,res)=>writeResult(()=>service.repository.sell(parse(productSaleSchema,req.body),Number(req.tokenPayload.sub)),res))
   app.post<{Params:{category:string;id:string}}>('/finance-reports/:category/:id/reverse',write,async(req,res)=>{
     const category=parse(z.enum(['treatments','sales']),req.params.category)
     const id=parse(z.coerce.number().int().positive(),req.params.id)

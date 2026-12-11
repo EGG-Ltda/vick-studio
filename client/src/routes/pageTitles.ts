@@ -14,7 +14,7 @@ const titles: Record<string, string> = {
   [routePaths.birthdays]: 'Aniversariantes',
   [routePaths.promotions]: 'Promoções e pacotes',
   [routePaths.finance]: 'Financeiro',
-  [routePaths.products]: 'Produtos',
+  [routePaths.products]: 'Estoque',
   [routePaths.employees]: 'Funcionários',
   [routePaths.treatments]: 'Serviços',
   [routePaths.bookingSettings]: 'Configurações da agenda',

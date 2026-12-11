@@ -10,6 +10,7 @@
     "preview": "vite preview",
     "test:selections": "tsx --tsconfig tsconfig.app.json --test tests/selection-controls.test.tsx",
     "test:availability": "tsx --tsconfig tsconfig.app.json --test tests/availability.test.tsx",
+    "test:booking-identification": "tsx --tsconfig tsconfig.app.json --test tests/passwordless-booking.test.tsx",
     "test:packages": "tsx --tsconfig tsconfig.app.json --test tests/package-selection.test.ts"
   },
   "dependencies": {

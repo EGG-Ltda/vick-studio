@@ -183,8 +183,15 @@ export default async function routes(app: FastifyInstance) {
     },
   )
   app.post('/customer/packages', async (req, res) => {
-    const account = await s.booking.session(req.cookies.customerSession)
-    return ok(res, await s.acquire(account, parse(AcquisitionSchema, req.body)))
+    const account = await s.booking.session(req.cookies.customerSession, true)
+    const data = parse(AcquisitionSchema, req.body)
+    await s.booking.authorizeNewRequest(
+      account,
+      req.cookies.customerSession,
+      'package',
+      data.requestKey,
+    )
+    return ok(res, await s.acquire(account, data))
   })
   app.get('/customer/packages', async (req, res) => {
     const account = await s.booking.session(req.cookies.customerSession)

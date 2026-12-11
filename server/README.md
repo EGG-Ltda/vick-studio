@@ -105,7 +105,7 @@ no `db/init.sql` a chave primária de `salon_treatments`, necessária para criar
 um banco do zero. A migração preserva as reservas antigas como `confirmed`.
 
 A implementação não envia e-mails, conforme o escopo definido. O acompanhamento
-acontece na área do cliente e na Agenda do salão.
+de reservas existentes acontece com a equipe, pela Agenda do salão.
 
 ### Ativação
 
@@ -119,15 +119,16 @@ acontece na área do cliente e na Agenda do salão.
    que o salão tenha definido suas condições.
 4. O botão Agendar Agora abre `/agendar`. O cadastro do cliente é independente
    dos usuários administrativos. CPF validado, e-mail normalizado, índices únicos,
-   bcrypt e sessões opacas revogáveis em banco protegem esse acesso. O cookie
+   identificação restrita a novas reservas e sessões opacas revogáveis em banco
+   limitam esse acesso. CPF e e-mail não comprovam identidade. O cookie
    `customerSession` é HttpOnly, SameSite=Strict e Secure em produção.
 5. Sob proxy reverso, preservar o Host original ou definir `PUBLIC_ORIGIN`
    (por exemplo `https://salao.example`) para a verificação de origem dos POST/PUT.
 
-O cadastro existente de um cliente presencial não é reivindicado automaticamente
-apenas pelo CPF informado publicamente: a API informa que é preciso contatar o
-salão. Recuperação de conta de cliente e vinculação assistida de cadastros antigos
-não fazem parte desta entrega.
+O cadastro existente de um cliente presencial pode ser utilizado para novas
+reservas quando CPF e e-mail já registrados coincidem. Nenhum dado anterior é
+sobrescrito ou exibido. A identificação não libera histórico nem alterações de
+cadastro; divergências devem ser regularizadas com a equipe.
 
 ### Prazos e estados
 
@@ -269,3 +270,31 @@ Promoções e pacotes. O período da campanha é independente dessa duração.
 Aquisições existentes mantêm `package_purchases.valid_until`; editar um pacote
 altera somente novas aquisições. Execute `npm run db:migrate` antes de iniciar
 o backend atualizado. A permissão de alteração continua sendo `promotions.manage`.
+
+### Identificação pública sem senha
+
+Execute `npm run db:migrate` antes de iniciar esta versão. A migração
+`016_passwordless_customer_booking.sql` preserva cadastros, hashes anteriores e
+histórico. Novos cadastros públicos não recebem senha; a data de nascimento não
+é exigida neste fluxo de quatro campos, e os valores anteriores são preservados.
+
+- `POST /customer/register`: nome completo, CPF, e-mail e telefone obrigatórios.
+- `POST /customer/login`: CPF e e-mail correspondentes ao mesmo cadastro.
+- Ambas as respostas e `GET /customer/session` retornam somente
+  `{identified:true, scope:"booking"}`, sem os dados pessoais localizados.
+- A identificação usa cookie HttpOnly/SameSite Strict de 30 minutos, habilita
+  somente novas reservas e não altera a autenticação dos funcionários.
+- Histórico, financeiro, pacotes adquiridos e reutilização de suas utilizações
+  exigem atendimento pela equipe. Um pacote novo continua disponível para aquisição.
+- Chaves de reenvio ficam vinculadas à sessão para que outro acesso por CPF/e-mail
+  não consiga recuperar uma reserva anterior repetindo a solicitação.
+- Registros anteriores sem conta pública são reutilizados somente quando CPF e
+  e-mail já registrados coincidem; seus dados não são sobrescritos.
+- Cadastro e identificação mantêm limite de 10 tentativas por minuto por IP em
+  cada endpoint, mensagens genéricas e a proteção de origem já existente.
+
+As sessões anteriores também recebem alcance restrito. Nenhum endpoint público
+promove uma sessão a `verified`; esse alcance representa autenticação forte
+separada e não é concedido por CPF/e-mail. Os cenários antigos de regressão usam
+sessões verificadas criadas somente na massa isolada de testes. Os novos cenários
+`passwordless-booking.cases.cjs` testam o fluxo público real sem essa concessão.

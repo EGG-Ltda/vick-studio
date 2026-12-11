@@ -65,7 +65,6 @@ function BookingSummary({ order }: { order: BookingOrder }) {
 export default function BookingPage() {
   const navigate = useNavigate()
   const location = useLocation()
-  const [, setPackageRevision] = useState(0)
   const [isPackageSelected, setIsPackageSelected] = useState(false)
   useEffect(() => {
     const id = new URLSearchParams(location.search).get('pacote')
@@ -74,20 +73,17 @@ export default function BookingPage() {
   const isReservationPage = useLocation().pathname === '/agendar/reservar'
   const successHeading = useRef<HTMLHeadingElement>(null)
   const [session, setSession] = useState<CustomerSession | null>(null),
-    [catalog, setCatalog] = useState<BookingCatalog | null>(null),
-    [orders, setOrders] = useState<BookingOrder[]>([])
+    [catalog, setCatalog] = useState<BookingCatalog | null>(null)
   const [mode, setMode] = useState<'entry' | 'register' | 'login'>('entry'),
     [loading, setLoading] = useState(true),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
     [created, setCreated] = useState<BookingOrder | null>(null)
   const [form, setForm] = useState({
-    birthDate: '',
     name: '',
     cpf: '',
     phone: '',
     email: '',
-    password: '',
   })
   useEffect(() => {
     if (created) successHeading.current?.focus()
@@ -116,34 +112,6 @@ export default function BookingPage() {
       })
     return () => controller.abort()
   }, [])
-  useEffect(() => {
-    if (!session) return
-    const controller = new AbortController()
-    const refresh = () =>
-      Promise.all([
-        bookingRequest<BookingOrder[]>('/customer/bookings', {
-          signal: controller.signal,
-        }),
-        bookingRequest<BookingCatalog>('/booking/catalog', {
-          signal: controller.signal,
-        }),
-      ])
-        .then(([data, currentCatalog]) => {
-          if (!controller.signal.aborted) {
-            setOrders(data)
-            setCatalog(currentCatalog)
-          }
-        })
-        .catch((cause) => {
-          if (!controller.signal.aborted) setError(cause.message)
-        })
-    void refresh()
-    const timer = setInterval(() => void refresh(), 30000)
-    return () => {
-      controller.abort()
-      clearInterval(timer)
-    }
-  }, [session, created])
   async function authenticate(event: FormEvent) {
     event.preventDefault()
     setBusy(true)
@@ -154,20 +122,16 @@ export default function BookingPage() {
         {
           method: 'POST',
           body: JSON.stringify(
-            mode === 'register'
-              ? form
-              : { email: form.email, password: form.password },
+            mode === 'register' ? form : { cpf: form.cpf, email: form.email },
           ),
         },
       )
       setSession(account)
       setForm({
-        birthDate: '',
         name: '',
         cpf: '',
         phone: '',
         email: '',
-        password: '',
       })
       navigate('/agendar/reservar', { replace: true })
     } catch (cause) {
@@ -181,7 +145,6 @@ export default function BookingPage() {
     try {
       await bookingRequest('/customer/logout', { method: 'POST' })
       setSession(null)
-      setOrders([])
       setCreated(null)
       setMode('entry')
       navigate('/agendar', { replace: true })
@@ -218,7 +181,7 @@ export default function BookingPage() {
         </Link>
         {session && (
           <button type="button" disabled={busy} onClick={() => void logout()}>
-            Sair da conta de cliente
+            Trocar identificação
           </button>
         )}
       </header>
@@ -227,11 +190,7 @@ export default function BookingPage() {
       >
         <div className="booking-intro">
           <span className="salon-eyebrow">Agendamento online</span>
-          <h1>
-            {session
-              ? `Olá, ${session.name.split(' ')[0]}`
-              : 'Reserve seu cuidado'}
-          </h1>
+          <h1>{session ? 'Escolha seu atendimento' : 'Reserve seu cuidado'}</h1>
           <p>Escolha seu procedimento e um horário com a nossa equipe.</p>
         </div>
         {error && (
@@ -251,7 +210,7 @@ export default function BookingPage() {
                   Primeiro agendamento
                 </button>
                 <button onClick={() => setMode('login')}>
-                  Já tenho cadastro
+                  Já possuo cadastro
                 </button>
               </div>
             ) : (
@@ -259,7 +218,7 @@ export default function BookingPage() {
                 <h2>
                   {mode === 'register'
                     ? 'Seu primeiro agendamento'
-                    : 'Bem-vinda de volta'}
+                    : 'Identifique seu cadastro'}
                 </h2>
                 <fieldset disabled={busy}>
                   {mode === 'register' && (
@@ -277,33 +236,7 @@ export default function BookingPage() {
                           }
                         />
                       </label>
-                      <label>
-                        CPF
-                        <SalonInput
-                          required
-                          inputMode="numeric"
-                          maxLength={14}
-                          value={form.cpf}
-                          onChange={(e) =>
-                            setForm({ ...form, cpf: e.target.value })
-                          }
-                        />
-                      </label>
-                      <label>
-                        Data de nascimento
-                        <SalonInput
-                          required
-                          type="date"
-                          autoComplete="bday"
-                          max={new Date().toLocaleDateString('en-CA', {
-                            timeZone: 'America/Sao_Paulo',
-                          })}
-                          value={form.birthDate}
-                          onChange={(e) =>
-                            setForm({ ...form, birthDate: e.target.value })
-                          }
-                        />
-                      </label>
+
                       <label>
                         Telefone
                         <SalonInput
@@ -319,6 +252,18 @@ export default function BookingPage() {
                     </>
                   )}
                   <label>
+                    CPF
+                    <SalonInput
+                      required
+                      inputMode="numeric"
+                      maxLength={14}
+                      value={form.cpf}
+                      onChange={(e) =>
+                        setForm({ ...form, cpf: e.target.value })
+                      }
+                    />
+                  </label>
+                  <label>
                     E-mail
                     <SalonInput
                       required
@@ -331,37 +276,18 @@ export default function BookingPage() {
                       }
                     />
                   </label>
-                  <label>
-                    Senha
-                    <SalonInput
-                      required
-                      type="password"
-                      minLength={8}
-                      maxLength={32}
-                      autoComplete={
-                        mode === 'register'
-                          ? 'new-password'
-                          : 'current-password'
-                      }
-                      value={form.password}
-                      onChange={(e) =>
-                        setForm({ ...form, password: e.target.value })
-                      }
-                    />
-                  </label>
-                  {mode === 'register' && (
-                    <small>
-                      Use de 8 a 32 caracteres. Seu acesso é exclusivo para
-                      agendamentos.
-                    </small>
-                  )}
+                  <p className="booking-note">
+                    Seus dados permitem apenas solicitar novos agendamentos.
+                    Para consultar ou alterar reservas existentes, fale com o
+                    Studio.
+                  </p>
                 </fieldset>
                 <button className="primary-button" disabled={busy}>
                   {busy
                     ? 'Aguarde…'
                     : mode === 'register'
                       ? 'Criar cadastro e continuar'
-                      : 'Entrar'}
+                      : 'Continuar para o agendamento'}
                 </button>
                 <button
                   type="button"
@@ -382,12 +308,7 @@ export default function BookingPage() {
             <PackageBooking
               catalog={catalog}
               onSelectionChange={setIsPackageSelected}
-              onBooked={() => {
-                setPackageRevision((r) => r + 1)
-                void bookingRequest<BookingOrder[]>('/customer/bookings')
-                  .then(setOrders)
-                  .catch((cause) => setError(cause.message))
-              }}
+              onBooked={() => {}}
             />
 
             {created ? (
@@ -404,11 +325,7 @@ export default function BookingPage() {
                     na confirmação.
                   </p>
                 )}
-                <BookingSummary
-                  order={
-                    orders.find((order) => order.id === created.id) ?? created
-                  }
-                />
+                <BookingSummary order={created} />
                 <button type="button" onClick={() => setCreated(null)}>
                   Agendar outro atendimento
                 </button>

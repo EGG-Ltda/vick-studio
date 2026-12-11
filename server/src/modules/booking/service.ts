@@ -1,5 +1,4 @@
 import { createHash, randomBytes } from 'crypto'
-import bcrypt from 'bcryptjs'
 import {
   IDatabaseService,
   IDatabaseUnitOfWork,
@@ -68,78 +67,108 @@ export class BookingService {
     return this.settings()
   }
   async register(data: z.infer<typeof RegistrationSchema>) {
-    const password = await bcrypt.hash(data.password, 12)
     try {
       return await this.work.transaction(async (client) => {
-        // Existing offline customer records are not claimed by providing their CPF alone.
+        await client.query('SELECT pg_advisory_xact_lock(70450,hashtext($1))', [
+          data.cpf,
+        ])
         const existing = await client.query(
           "SELECT id FROM persons WHERE regexp_replace(cpf_cnpj,'[^0-9]','','g')=$1",
           [data.cpf],
         )
         if (existing.rows.length)
           bookingError(
-            'This CPF is already registered. Contact the salon for assistance.',
+            'Não foi possível cadastrar. Se já possui cadastro, use CPF e e-mail; caso precise corrigir seus dados, contate o Studio.',
             409,
           )
         const person = await client.query(
           'INSERT INTO persons(name,cpf_cnpj,is_pj,created_at,born_at) VALUES($1,$2,false,now(),$3) RETURNING id',
-          [data.name, data.cpf, data.birthDate],
+          [data.name, data.cpf, data.birthDate ?? null],
         )
         const customer = await client.query(
-          'INSERT INTO customers(person_id,created_at) VALUES($1,now()) RETURNING id',
-          [person.rows[0].id],
+          'INSERT INTO customers(person_id,contact_email,contact_phone,created_at) VALUES($1,$2,$3,now()) RETURNING id',
+          [person.rows[0].id, data.email, data.phone],
         )
-        const account = await client.query(
-          `INSERT INTO customer_accounts(customer_id,email,phone,password_hash) VALUES($1,$2,$3,$4) RETURNING id,customer_id AS "customerId",email,phone`,
-          [customer.rows[0].id, data.email, data.phone, password],
-        )
-        return { ...account.rows[0], name: data.name }
+        return (
+          await client.query(
+            'INSERT INTO customer_accounts(customer_id,email,phone) VALUES($1,$2,$3) RETURNING id',
+            [customer.rows[0].id, data.email, data.phone],
+          )
+        ).rows[0]
       })
     } catch (error: any) {
       if (error.code === '23505')
-        bookingError('CPF or email is already registered.', 409)
+        bookingError(
+          'Não foi possível cadastrar. Se já possui cadastro, use CPF e e-mail; caso precise corrigir seus dados, contate o Studio.',
+          409,
+        )
       throw error
     }
   }
-  async login(email: string, password: string) {
-    const row = (
-      await this.query(
-        `SELECT a.*,p.name FROM customer_accounts a JOIN customers c ON c.id=a.customer_id JOIN persons p ON p.id=c.person_id WHERE a.email=$1`,
-        [email],
-      )
-    ).rows[0]
-    // Constant-cost comparison also for unknown accounts.
-    const hash =
-      row?.password_hash ??
-      '$2b$12$LQv3c1yqBWVHxkd0LHAkCOYFzQWqgkYq8LN2P6s3JfO1YhW6Y7t5W'
-    const valid = await bcrypt.compare(password, hash)
-    if (!row || !valid) bookingError('Invalid email or password.', 401)
-    return {
-      id: row.id,
-      customerId: row.customer_id,
-      name: row.name,
-      email: row.email,
-      phone: row.phone,
-    }
+  async login(cpf: string, email: string) {
+    return this.work.transaction(async (client) => {
+      await client.query('SELECT pg_advisory_xact_lock(70450,hashtext($1))', [
+        cpf,
+      ])
+      const rows = (
+        await client.query(
+          `SELECT c.id AS customer_id,a.id,a.email,a.phone,c.contact_phone
+        FROM customers c JOIN persons p ON p.id=c.person_id LEFT JOIN customer_accounts a ON a.customer_id=c.id
+        WHERE regexp_replace(p.cpf_cnpj,'[^0-9]','','g')=$1 AND lower(trim(COALESCE(a.email,c.contact_email)))=$2 FOR UPDATE OF c`,
+          [cpf, email],
+        )
+      ).rows
+      if (rows.length !== 1)
+        bookingError(
+          'Confira o CPF e o e-mail informados. Se precisar de ajuda, entre em contato com o Studio.',
+          401,
+        )
+      const row = rows[0]
+      if (row.id) return { id: row.id }
+      try {
+        return (
+          await client.query(
+            'INSERT INTO customer_accounts(customer_id,email,phone) VALUES($1,$2,$3) RETURNING id',
+            [row.customer_id, email, row.contact_phone ?? ''],
+          )
+        ).rows[0]
+      } catch (error: any) {
+        if (error.code === '23505')
+          bookingError(
+            'Confira o CPF e o e-mail informados. Se precisar de ajuda, entre em contato com o Studio.',
+            401,
+          )
+        throw error
+      }
+    })
   }
   async createSession(accountId: number) {
     const token = randomBytes(32).toString('base64url')
     await this.query(
-      `INSERT INTO customer_sessions(token_hash,account_id,expires_at) VALUES($1,$2,now()+interval '7 days')`,
+      `INSERT INTO customer_sessions(token_hash,account_id,expires_at,purpose) VALUES($1,$2,now()+interval '30 minutes','booking')`,
       [digest(token), accountId],
     )
     return token
   }
-  async session(token?: string) {
+  async session(token?: string, allowBookingOnly = false) {
     if (!token || token.length > 128)
-      bookingError('Customer authentication required.', 401)
+      bookingError('Identifique seu cadastro para continuar.', 401)
     const row = (
       await this.query(
-        `SELECT a.id,a.customer_id AS "customerId",a.email,a.phone,p.name FROM customer_sessions s JOIN customer_accounts a ON a.id=s.account_id JOIN customers c ON c.id=a.customer_id JOIN persons p ON p.id=c.person_id WHERE s.token_hash=$1 AND s.expires_at>now()`,
+        `SELECT a.id,a.customer_id AS "customerId",s.purpose FROM customer_sessions s JOIN customer_accounts a ON a.id=s.account_id WHERE s.token_hash=$1 AND s.expires_at>now()`,
         [digest(token)],
       )
     ).rows[0]
-    if (!row) bookingError('Customer session expired.', 401)
+    if (!row)
+      bookingError(
+        'Sua identificação expirou. Informe CPF e e-mail novamente.',
+        401,
+      )
+    if (!allowBookingOnly && row.purpose !== 'verified')
+      bookingError(
+        'Este acesso permite apenas novos agendamentos. Para consultar ou alterar reservas existentes, entre em contato com o Studio.',
+        403,
+      )
     return row
   }
   async logout(token?: string) {
@@ -147,6 +176,25 @@ export class BookingService {
       await this.query('DELETE FROM customer_sessions WHERE token_hash=$1', [
         digest(token),
       ])
+  }
+  async authorizeNewRequest(
+    account: { id: number; purpose?: string },
+    token: string | undefined,
+    kind: string,
+    key: string,
+  ) {
+    if (account.purpose === 'verified') return
+    const result = await this.query(
+      `INSERT INTO customer_booking_requests(account_id,kind,request_key,session_hash) VALUES($1,$2,$3,$4)
+      ON CONFLICT(account_id,kind,request_key) DO UPDATE SET session_hash=customer_booking_requests.session_hash
+      WHERE customer_booking_requests.session_hash=EXCLUDED.session_hash RETURNING request_key`,
+      [account.id, kind, key, digest(token!)],
+    )
+    if (!result.rows.length)
+      bookingError(
+        'Esta solicitação pertence a outro acesso. Inicie um novo agendamento ou entre em contato com o Studio.',
+        403,
+      )
   }
   async employees(publicOnly = false) {
     return (
@@ -291,7 +339,11 @@ export class BookingService {
     startsAt: string,
     client: IGenericDatabaseClient,
     staffDeadline?: string,
-    options?: { ignoreScheduleId?: number; duration?: number; noDeposit?:boolean },
+    options?: {
+      ignoreScheduleId?: number
+      duration?: number
+      noDeposit?: boolean
+    },
   ) {
     const settings = (await client.query(settingsSelect, [])).rows[0]
     if (!settings.enabled && !staffDeadline && !options?.ignoreScheduleId)
@@ -353,7 +405,11 @@ export class BookingService {
       timing.now,
       settings.shortNoticeHours,
     )
-    const deadline = options?.noDeposit ? timing.start : staffDeadline ? new Date(staffDeadline) : policy.deadline
+    const deadline = options?.noDeposit
+      ? timing.start
+      : staffDeadline
+        ? new Date(staffDeadline)
+        : policy.deadline
     if (
       timing.start <= timing.now ||
       deadline <= timing.now ||

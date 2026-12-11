@@ -53,6 +53,7 @@ test('financial records, filters, precision, security, reversals and Excel agree
     app.register(require('@fastify/cookie'))
     app.register(require('../dist/modules/finance/routes').default,{prefix:'/api'})
     app.register(require('../dist/modules/finance-reports/routes').default,{prefix:'/api'})
+    app.register(require('../dist/modules/inventory/routes').default,{prefix:'/api'})
     app.register(require('../dist/modules/schedule/routes').default,{prefix:'/api'})
     app.register(require('../dist/modules/transactions/routes').default,{prefix:'/api'})
     app.setErrorHandler((error,_req,res)=>res.status(error.statusCode??500).send({success:false,message:error.message}))
@@ -173,8 +174,26 @@ test('financial records, filters, precision, security, reversals and Excel agree
     await pool.query("INSERT INTO order_consumptions(schedule_id,description,quantity,unit_price,request_key,created_by,product_id,product_kind,supplier_percent,supplier_cents,created_at) VALUES($1,'Produto da comanda',1,20,gen_random_uuid(),2,$2,'consigned',20,400,'2020-03-10 09:30-03')",[march,stocked])
     await pool.query("UPDATE salon_schedules SET status='completed',completed_at='2020-03-10 10:00-03' WHERE id=$1",[march])
     await pool.query("INSERT INTO salon_transactions(method_id,type_id,is_debit,description,value,created_at,order_id,ledger_kind) VALUES((SELECT min(id) FROM payment_methods),(SELECT min(id) FROM transaction_types),false,'Payment',50,'2020-03-10 09:30-03',$1,'payment')",[march])
+    const salePath = `/api/inventory/products/${stocked}/sales`
+    const methodId = (await pool.query('SELECT min(id) AS id FROM payment_methods WHERE removed_at IS NULL')).rows[0].id
+    const payload = { quantity: 2, methodId, requestKey: require('node:crypto').randomUUID() }
+    const sale = await request('POST', salePath, payload)
+    assert.equal(sale.statusCode, 200, sale.body)
+    assert.deepEqual((await request('POST', salePath, payload)).json(), sale.json())
+    assert.equal((await pool.query('SELECT stock FROM inventory_products WHERE id=$1', [stocked])).rows[0].stock, 8)
+    const day = (await pool.query("SELECT (now() AT TIME ZONE 'America/Sao_Paulo')::date::text AS day")).rows[0].day
+    const sales = (await request('GET', `/api/finance-reports/report?start=${day}&end=${day}`)).json().data
+    assert.ok(sales.records.some(row => row.item === 'Produto da comanda' && row.finalCents === 4000 && row.orderId === null))
+    const ledger = (await request('GET', `/api/finance?from=${day}&to=${day}`)).json().data
+    const receipts = ledger.items.filter(row => row.description === 'Venda avulsa: Produto da comanda')
+    assert.equal(receipts.length, 1)
+    assert.equal(receipts[0].amount, 40)
+    assert.equal(receipts[0].isDebit, false)
+    console.log('Venda avulsa validada: estoque 10 -> 8 e um recebimento de R$ 40.')
     const marchParams='start=2020-03-01&end=2020-03-31'
-    const insights=(await request('GET','/api/finance-reports/insights?'+marchParams)).json().data
+    const insightsResponse=await request('GET','/api/finance-reports/insights?'+marchParams)
+    assert.equal(insightsResponse.statusCode,200,insightsResponse.body)
+    const insights=insightsResponse.json().data
     assert.equal(insights.customers[0].receivedCents,5000,'Client receipts come from recorded payments, not production value')
     assert.ok(!Object.hasOwn(insights.products.find(r=>r.id===`inventory:${stocked}`),'stock'))
     assert.equal(insights.summary.revenueCents,32000,'Agenda + comanda products are combined without extra manual entries')

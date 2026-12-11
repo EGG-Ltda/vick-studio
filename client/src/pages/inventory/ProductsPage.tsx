@@ -8,6 +8,7 @@ import type { Page, Product, Supplier, Closing } from './inventoryApi'
 import { ProductEditor } from './ProductEditor'
 import { SupplierEditor } from './SupplierEditor'
 import { StockModal } from './StockModal'
+import { WalkInSaleModal } from './WalkInSaleModal'
 import { SettlementModal } from './SettlementModal'
 import './inventory.css'
 const month = () =>
@@ -38,6 +39,8 @@ export default function ProductsPage() {
       Supplier | null | undefined
     >(),
     [stock, setStock] = useState<Product | null>(null),
+    [sale, setSale] = useState<Product | null>(null),
+    [saleNotice, setSaleNotice] = useState(''),
     [settlement, setSettlement] = useState<Closing | null>(null)
   useEffect(() => {
     const c = new AbortController()
@@ -114,6 +117,7 @@ export default function ProductsPage() {
           </button>
         )}
       </header>
+      {saleNotice && <p role="status">{saleNotice}</p>}
       <nav className="inventory-tabs" aria-label="Seções de Estoque">
         <button
           aria-current={tab === 'products' ? 'page' : undefined}
@@ -269,6 +273,12 @@ export default function ProductsPage() {
                 )}
               </dl>
               <div className="inventory-card-actions">
+                {p.active && p.kind === 'consigned' && p.stock > 0 && allowed(user, 'products.stock') && (
+                  <button type="button" onClick={() => {
+                    setSaleNotice('')
+                    setSale(p)
+                  }}>Registrar venda avulsa</button>
+                )}
                 <button onClick={() => setStock(p)}>
                   {allowed(user, 'products.stock')
                     ? 'Movimentar estoque'
@@ -391,6 +401,17 @@ export default function ProductsPage() {
           onClose={() => setSupplierEditor(undefined)}
           onSaved={() => {
             setSupplierEditor(undefined)
+            refresh()
+          }}
+        />
+      )}
+      {sale && (
+        <WalkInSaleModal
+          product={sale}
+          onClose={() => setSale(null)}
+          onSaved={() => {
+            setSale(null)
+            setSaleNotice('Venda e recebimento registrados.')
             refresh()
           }}
         />

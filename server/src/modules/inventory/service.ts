@@ -376,6 +376,74 @@ export class InventoryService {
       return line
     })
   }
+  requireWalkInSale(actor: AppUser) {
+    this.require(actor, 'products.view')
+    this.require(actor, 'products.stock')
+  }
+
+  async sellWalkIn(actor: AppUser, id: number, data: {
+    quantity: number; methodId: number; requestKey: string
+  }) {
+    this.requireWalkInSale(actor)
+    return this.transaction(async (c) => {
+      const product = (await c.query(
+        `SELECT p.*, s.active AS supplier_active FROM inventory_products p
+         JOIN inventory_suppliers s ON s.id=p.supplier_id WHERE p.id=$1 FOR UPDATE OF p`, [id],
+      )).rows[0]
+      if (!product) bookingError('Product not found.', 404)
+
+      const previous = (await c.query(
+        `SELECT m.id,m.product_id,m.quantity,m.created_by,t.method_id
+         FROM inventory_movements m
+         JOIN inventory_walk_in_sales sale ON sale.movement_id=m.id
+         JOIN salon_transactions t ON t.id=sale.transaction_id
+         WHERE m.request_key=$1`, [data.requestKey],
+      )).rows[0]
+      if (previous) {
+        if (previous.product_id !== id || previous.quantity !== -data.quantity ||
+            previous.method_id !== data.methodId || previous.created_by !== actor.id)
+          bookingError('Request key used for another sale.', 409)
+        return { id: previous.id }
+      }
+      if (!product.active || !product.supplier_active || product.kind !== 'consigned')
+        bookingError('Product is unavailable for sale.', 409)
+      if (product.stock < data.quantity) bookingError('Insufficient stock.', 409)
+      const amounts = (await c.query(
+        `SELECT round($1::numeric*$2::integer*100)::bigint AS gross,
+                round($1::numeric*$2::integer*$3::numeric)::bigint AS supplier`,
+        [product.sale_price, data.quantity, product.supplier_percent],
+      )).rows[0]
+      if (Number(amounts.gross) > 9999999) bookingError('Sale exceeds the maximum transaction value.')
+      const method = (await c.query(
+        'SELECT id FROM payment_methods WHERE id=$1 AND removed_at IS NULL FOR SHARE', [data.methodId],
+      )).rows[0]
+      if (!method) bookingError('Invalid payment method.')
+
+      await c.query('SELECT pg_advisory_xact_lock(70435,$1)', [product.supplier_id])
+      const description = `Venda avulsa: ${product.name}`
+      const movement = (await c.query(
+        `INSERT INTO inventory_movements(product_id,quantity,kind,reason,request_key,created_by)
+         VALUES($1,-$2::integer,'sale',$3,$4,$5) RETURNING id`,
+        [id,data.quantity,description,data.requestKey,actor.id],
+      )).rows[0]
+      const payment = (await c.query(
+        `INSERT INTO salon_transactions(method_id,type_id,is_debit,description,value,created_at,recorded_by)
+         VALUES($1,(SELECT id FROM transaction_types WHERE name='Venda avulsa de produto'),false,$2,$3::numeric/100,now(),$4)
+         RETURNING id`, [data.methodId,description,amounts.gross,actor.id],
+      )).rows[0]
+      await c.query(
+        'INSERT INTO inventory_walk_in_sales VALUES($1,$2,$3,$4,$5)',
+        [movement.id,payment.id,product.name,amounts.gross,amounts.supplier],
+      )
+      await c.query(
+        `INSERT INTO inventory_supplier_entries(supplier_id,kind,amount_cents,gross_cents,description,movement_id,created_by)
+         VALUES($1,'consignment',$2,$3,$4,$5,$6)`,
+        [product.supplier_id,amounts.supplier,amounts.gross,description,movement.id,actor.id],
+      )
+      await c.query('UPDATE inventory_products SET stock=stock-$2,updated_at=now() WHERE id=$1', [id,data.quantity])
+      return movement
+    })
+  }
   async report(
     actor: AppUser,
     period: string,

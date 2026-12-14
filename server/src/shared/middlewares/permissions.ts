@@ -55,6 +55,7 @@ export function routePermission(method: string, path: string): string | null {
   if (path === '/schedules')
     return method === 'GET' ? 'agenda.view' : 'agenda.create'
   if (path.startsWith('/transactions')) return 'finance.manage'
+  if (path === '/treatment-images') return 'services.manage'
   if (path.startsWith('/treatments'))
     return method === 'GET'
       ? 'services.view'

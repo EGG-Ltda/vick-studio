@@ -298,3 +298,17 @@ promove uma sessão a `verified`; esse alcance representa autenticação forte
 separada e não é concedido por CPF/e-mail. Os cenários antigos de regressão usam
 sessões verificadas criadas somente na massa isolada de testes. Os novos cenários
 `passwordless-booking.cases.cjs` testam o fluxo público real sem essa concessão.
+
+### Imagem opcional dos serviços
+
+Execute `npm run db:migrate` para aplicar `018_treatment_images.sql` antes de
+iniciar esta versão do backend. Os serviços existentes permanecem sem imagem.
+O upload em `/api/treatment-images` exige `services.manage` e aceita JPEG, PNG e
+WebP de até 3 MB, validando MIME, base64 e assinatura do conteúdo. Os bytes são
+armazenados em `promotion_art`, reutilizando a estrutura dos pacotes, sem novo
+serviço de armazenamento ou variável de ambiente.
+
+O cadastro salva somente a referência e a descrição acessível. Substituir ou
+remover a imagem não apaga arquivos compartilhados com pacotes e não altera
+reservas, preços ou regras históricas. Uploads não vinculados seguem a política
+atual das imagens de pacotes: permanecem armazenados, sem limpeza automática.

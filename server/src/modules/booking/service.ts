@@ -83,7 +83,7 @@ export class BookingService {
           )
         const person = await client.query(
           'INSERT INTO persons(name,cpf_cnpj,is_pj,created_at,born_at) VALUES($1,$2,false,now(),$3) RETURNING id',
-          [data.name, data.cpf, data.birthDate ?? null],
+          [data.name, data.cpf, data.birthDate],
         )
         const customer = await client.query(
           'INSERT INTO customers(person_id,contact_email,contact_phone,created_at) VALUES($1,$2,$3,now()) RETURNING id',

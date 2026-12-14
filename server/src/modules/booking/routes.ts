@@ -63,8 +63,11 @@ export default async function bookingRoutes(app: FastifyInstance) {
   const limited = { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }
   app.post('/customer/register', limited, async (req, res) => {
     const data = RegistrationSchema.safeParse(req.body)
-    if (!data.success)
+    if (!data.success) {
+      if (data.error.issues.some((issue) => issue.path[0] === 'birthDate'))
+        bookingError('Informe uma data de nascimento válida, que não seja futura.')
       bookingError('Informe nome completo, CPF, telefone e e-mail válidos.')
+    }
     return loginSession(await service.register(data.data), res)
   })
   app.post('/customer/login', limited, async (req, res) => {

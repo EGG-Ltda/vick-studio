@@ -1,3 +1,4 @@
+import { decodeImage } from '@/shared/utils/image'
 import {
   IDatabaseService,
   IDatabaseUnitOfWork,
@@ -22,7 +23,7 @@ import {
 } from '../package-booking/payment'
 
 const scope = `($1::boolean OR EXISTS(SELECT 1 FROM salon_schedule_treatments st JOIN employees e ON e.id=st.employee_id WHERE st.schedule_id=s.id AND e.user_id=$2 AND e.is_active))`
-const profileSelect = `SELECT c.id,p.born_at::text AS "birthDate",p.name,p.cpf_cnpj AS cpf,COALESCE(a.email,c.contact_email) AS email,COALESCE(a.phone,c.contact_phone) AS phone,c.created_at AS "createdAt" FROM customers c JOIN persons p ON p.id=c.person_id LEFT JOIN customer_accounts a ON a.customer_id=c.id`
+const profileSelect = `SELECT c.id,(SELECT updated_at::text FROM customer_photos WHERE customer_id=c.id) AS "photoVersion",p.born_at::text AS "birthDate",p.name,p.cpf_cnpj AS cpf,COALESCE(a.email,c.contact_email) AS email,COALESCE(a.phone,c.contact_phone) AS phone,c.created_at AS "createdAt" FROM customers c JOIN persons p ON p.id=c.person_id LEFT JOIN customer_accounts a ON a.customer_id=c.id`
 export class CustomerService {
   constructor(
     private db: IDatabaseService,
@@ -110,6 +111,60 @@ export class CustomerService {
       canReadInternalNotes: can(actor, 'clients.notes'),
       historyScope: this.admin(actor) ? 'all' : 'assigned',
     }
+  }
+  async photo(actor: AppUser, id: number) {
+    if (!can(actor, 'clients.view')) bookingError('Acesso não autorizado.', 403)
+    await this.authorizeCustomer(actor, id)
+    const row = (
+      await this.query(
+        'SELECT mime,data FROM customer_photos WHERE customer_id=$1',
+        [id],
+      )
+    ).rows[0]
+    if (!row) bookingError('Foto não encontrada.', 404)
+    return row
+  }
+  async savePhoto(actor: AppUser, id: number, body: unknown, remove = false) {
+    if (!can(actor, 'clients.edit')) bookingError('Acesso não autorizado.', 403)
+    await this.authorizeCustomer(actor, id)
+    const image = remove ? null : decodeImage(body)
+    return this.work.transaction(async (client) => {
+      const allowed = await client.query(
+        `SELECT c.id FROM customers c WHERE c.id=$3 AND ($1::boolean OR EXISTS(SELECT 1 FROM salon_schedules s WHERE s.customer_id=c.id AND ${scope})) FOR UPDATE OF c`,
+        [this.admin(actor), actor.id, id],
+      )
+      if (!allowed.rows.length)
+        bookingError('Customer not found or not accessible.', 404)
+      const previous = (
+        await client.query(
+          'SELECT updated_at::text AS "photoVersion" FROM customer_photos WHERE customer_id=$1',
+          [id],
+        )
+      ).rows[0] ?? { photoVersion: null }
+      let photoVersion = null
+      if (image) {
+        photoVersion = (
+          await client.query(
+            `INSERT INTO customer_photos(customer_id,mime,data,updated_by) VALUES($1,$2,$3,$4) ON CONFLICT(customer_id) DO UPDATE SET mime=EXCLUDED.mime,data=EXCLUDED.data,updated_by=EXCLUDED.updated_by,updated_at=clock_timestamp() RETURNING updated_at::text AS version`,
+            [id, image.mime, image.bytes, actor.id],
+          )
+        ).rows[0].version
+      } else
+        await client.query('DELETE FROM customer_photos WHERE customer_id=$1', [
+          id,
+        ])
+      if (image || previous.photoVersion)
+        await client.query(
+          'INSERT INTO customer_profile_changes(customer_id,changed_by,previous_data,current_data) VALUES($1,$2,$3,$4)',
+          [
+            id,
+            actor.id,
+            JSON.stringify(previous),
+            JSON.stringify({ photoVersion }),
+          ],
+        )
+      return { id, photoVersion }
+    })
   }
   async edit(actor: AppUser, id: number, data: z.infer<typeof ProfileSchema>) {
     if (!this.admin(actor))

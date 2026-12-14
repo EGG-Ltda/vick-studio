@@ -210,6 +210,7 @@ function HomePage() {
 
       <footer className="home-footer">
         <span>Vick Florez · Cuidado, beleza e bem-estar.</span>
+        <span className="home-footer-credit">Desenvolvido por eggcorporation</span>
         <a className="home-text-link" href="#home-title">Voltar ao início <span aria-hidden="true">↑</span></a>
       </footer>
       </div>

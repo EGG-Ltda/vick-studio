@@ -203,6 +203,29 @@ test('financial records, filters, precision, security, reversals and Excel agree
     assert.match(csv.body,/Produto da comanda/)
     assert.match(csv.body,/"Ana";"Procedimento"/)
     assert.equal(csv.body.trim().split('\r\n').length,4,'CSV includes every selected procedure and product, regardless of page')
+    await pool.query(
+      "UPDATE employees SET display_name='Profissional com nome corrigido' WHERE id=2",
+    )
+    const renamedCsv = await request(
+      'GET',
+      '/api/finance-reports/export-csv?' + marchParams + '&employeeId=2',
+    )
+    assert.match(
+      renamedCsv.body,
+      /Profissional com nome corrigido/,
+      'CSV uses the employee name for records without a historical snapshot',
+    )
+    assert.match(
+      (
+        await request(
+          'GET',
+          '/api/finance-reports/export-csv?' + params + '&employeeId=2',
+        )
+      ).body,
+      /"Bia";/,
+      'Historical financial names are preserved after editing an employee',
+    )
+    await pool.query("UPDATE employees SET display_name='Bia' WHERE id=2")
     assert.equal((await request('GET','/api/finance-reports/export-csv?'+marchParams,undefined,3)).statusCode,403)
     const {financialCsv}=require('../dist/modules/finance/analytics')
     const protectedCsv=financialCsv([{employee:'=CMD',item:'@danger;"x"',date:'2020-03-10',customer:'+name',quantity:1,kind:'product',grossCents:100,discountCents:0,finalCents:100,refundCents:0}])

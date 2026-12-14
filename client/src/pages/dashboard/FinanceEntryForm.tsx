@@ -1,7 +1,8 @@
 import { SalonInput } from '../../components/selection/SalonInput'
 import { SalonSelect } from '../../components/selection/SalonSelect'
 import './finance.css'
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
+import { FormDialog } from '../../components/FormDialog'
 import type { SubmitEvent } from 'react'
 import {
   financeRequest,
@@ -26,7 +27,6 @@ export default function FinanceEntryForm({
   onClose: () => void
   onSaved: () => void
 }) {
-  const dialog = useRef<HTMLDialogElement>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [name, setName] = useState('')
@@ -39,9 +39,6 @@ export default function FinanceEntryForm({
   const [discount, setDiscount] = useState('0')
   const [actualStart, setActualStart] = useState('')
   const [actualEnd, setActualEnd] = useState('')
-  useEffect(() => {
-    dialog.current?.showModal()
-  }, [])
   async function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
     setBusy(true)
@@ -98,17 +95,23 @@ export default function FinanceEntryForm({
         ? 'Registrar venda de produto'
         : 'Confirmar procedimento realizado'
   return (
-    <dialog
-      ref={dialog}
+    <FormDialog
       className="finance-dialog"
-      onCancel={(event) => {
-        if (busy) event.preventDefault()
-        else onClose()
-      }}
       aria-labelledby="finance-entry-title"
     >
       <form onSubmit={submit}>
-        <h2 id="finance-entry-title">{title}</h2>
+        <header className="finance-dialog-header">
+          <h2 id="finance-entry-title">{title}</h2>
+          <button
+            type="button"
+            className="modal-close"
+            aria-label="Fechar formulário"
+            disabled={busy}
+            onClick={onClose}
+          >
+            ×
+          </button>
+        </header>
         {kind === 'product' ? (
           <>
             <label>
@@ -266,14 +269,11 @@ export default function FinanceEntryForm({
           </p>
         )}
         <div className="schedule-actions">
-          <button type="button" disabled={busy} onClick={onClose}>
-            Cancelar
-          </button>
           <button className="primary-button" disabled={busy}>
             {busy ? 'Salvando…' : 'Salvar'}
           </button>
         </div>
       </form>
-    </dialog>
+    </FormDialog>
   )
 }

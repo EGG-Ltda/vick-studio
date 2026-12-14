@@ -844,6 +844,20 @@ body:has(.public-home-page) {
 .home-footer-credit {
   color: #941445;
   font-size: .8rem;
+  font-weight: 600;
+  text-decoration: none;
+  text-underline-offset: 4px;
+}
+.home-footer-credit strong {
+  font-weight: 700;
+}
+.home-footer-credit:hover {
+  text-decoration: underline;
+}
+.home-footer-credit:focus-visible {
+  outline: 2px solid #941445;
+  outline-offset: 4px;
+  border-radius: 2px;
 }
 html:has(.public-home-page) { scroll-behavior: smooth; }
 @media (prefers-reduced-motion: reduce) {

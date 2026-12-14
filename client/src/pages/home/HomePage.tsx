@@ -210,7 +210,9 @@ function HomePage() {
 
       <footer className="home-footer">
         <span>Vick Florez · Cuidado, beleza e bem-estar.</span>
-        <span className="home-footer-credit">Desenvolvido por eggcorporation</span>
+        <a className="home-footer-credit" href="https://egg-corporation.vercel.app/" target="_blank" rel="noopener noreferrer">
+          Desenvolvido por <strong>eggcorporation</strong>
+        </a>
         <a className="home-text-link" href="#home-title">Voltar ao início <span aria-hidden="true">↑</span></a>
       </footer>
       </div>

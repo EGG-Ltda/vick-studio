@@ -181,11 +181,15 @@ export default function SchedulePage() {
             )}
           <button
             type="button"
+            className="schedule-tv-toggle"
+            aria-label={tv ? 'Voltar à agenda' : 'Expandir para TV'}
             aria-pressed={tv}
             onClick={() => setTv((value) => !value)}
           >
-            <SalonIcon name="tv" />
-            {tv ? 'Voltar à agenda' : 'Expandir para TV'}
+            <SalonIcon name="tv-expand" />
+            <span className="schedule-tv-tooltip" aria-hidden="true">
+              {tv ? 'Voltar à agenda' : 'Expandir para TV'}
+            </span>
           </button>
           {tv && (
             <button

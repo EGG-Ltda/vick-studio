@@ -14,8 +14,6 @@ export type Choice = { id: number; name: string }
 export type FinanceOptions = {
   employees: Choice[]
   treatments: Choice[]
-  customers: Choice[]
-  products: (Choice & { priceCents: number })[]
 }
 export type TreatmentRecord = {
   id: number

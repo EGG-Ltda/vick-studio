@@ -231,7 +231,7 @@ export class CustomerService {
     (CASE WHEN $1::boolean THEN COALESCE(s.total_price,(SELECT sum(price) FROM salon_schedule_treatments WHERE schedule_id=s.id),0) ELSE COALESCE((SELECT sum(st.price) FROM salon_schedule_treatments st JOIN employees e ON e.id=st.employee_id WHERE st.schedule_id=s.id AND e.user_id=$2 AND e.is_active),0) END)::float AS "treatmentTotal",
     (SELECT COALESCE(sum(quantity*unit_price),0)::float FROM order_consumptions WHERE schedule_id=s.id AND voided_at IS NULL) AS "extrasTotal",
     (SELECT COALESCE(sum(round((CASE WHEN ledger_kind='refund' THEN -abs(value) ELSE abs(value) END)*(${receiptShare}),2)),0)::float FROM salon_transactions WHERE order_id=s.id AND ledger_kind IS NOT NULL) AS "netPaid",
-    (SELECT json_agg(json_build_object('name',st.treatment_name,'price',st.price::float,'employeeName',p.name,'employeeId',e.id)) FROM salon_schedule_treatments st JOIN employees e ON e.id=st.employee_id JOIN persons p ON p.id=e.person_id WHERE st.schedule_id=s.id AND ($1::boolean OR (e.user_id=$2 AND e.is_active))) AS treatments,
+    (SELECT json_agg(json_build_object('name',st.treatment_name,'price',st.price::float,'employeeName',e.display_name,'employeeId',e.id)) FROM salon_schedule_treatments st JOIN employees e ON e.id=st.employee_id JOIN persons p ON p.id=e.person_id WHERE st.schedule_id=s.id AND ($1::boolean OR (e.user_id=$2 AND e.is_active))) AS treatments,
     count(*) OVER()::int AS "totalCount"
     FROM salon_schedules s WHERE s.customer_id=$3 AND ${scope}
       AND ($4='all' OR ($4='upcoming' AND s.schedule_started_at>=now()) OR ($4='past' AND s.schedule_started_at<now()) OR ($4='completed' AND s.status='completed'))

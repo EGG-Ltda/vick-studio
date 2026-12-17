@@ -1,3 +1,4 @@
+import { decodeImage } from '@/shared/utils/image'
 import { databaseServiceId, IDatabaseService } from '@/core/db'
 import { can } from '@/core/access'
 import {
@@ -18,6 +19,51 @@ export default async function userRoutes(app: FastifyInstance): Promise<void> {
   const treatmentService: ITreatmentService = container.get(TreatmentServiceId)
   const db: IDatabaseService = container.get(databaseServiceId)
 
+  app.post(
+    '/treatment-images',
+    { preHandler: authHook, bodyLimit: 4300000 },
+    async (req, res) => {
+      if (!can(req.authUser, 'services.manage'))
+        return fail(res, 'Acesso não autorizado.', 403)
+      const { mime, bytes } = decodeImage(req.body)
+      const client = await db.getClient()
+      try {
+        const result = await client.query(
+          'INSERT INTO promotion_art(mime,data,created_by) VALUES($1,$2,$3) RETURNING id::int',
+          [mime, bytes, req.authUser.id],
+        )
+        return ok(res, result.rows[0])
+      } finally {
+        client.release()
+      }
+    },
+  )
+
+  app.get<{ Params: { id: string } }>(
+    '/public/treatment-images/:id',
+    async (req, res) => {
+      const id = z.coerce.number().int().positive().safeParse(req.params.id)
+      if (!id.success) return fail(res, 'Imagem não encontrada.', 404)
+      const client = await db.getClient()
+      try {
+        const image = (
+          await client.query(
+            'SELECT mime,data FROM promotion_art WHERE id=$1',
+            [id.data],
+          )
+        ).rows[0]
+        if (!image) return fail(res, 'Imagem não encontrada.', 404)
+        return res
+          .header('Content-Type', image.mime)
+          .header('X-Content-Type-Options', 'nosniff')
+          .header('Cache-Control', 'public,max-age=86400,immutable')
+          .send(image.data)
+      } finally {
+        client.release()
+      }
+    },
+  )
+
   app.get<{ Querystring: { page?: string } }>(
     '/public/treatments',
     async (req, res) => {
@@ -30,13 +76,25 @@ export default async function userRoutes(app: FastifyInstance): Promise<void> {
       res.header('Cache-Control', 'no-store')
       return ok(
         res,
-        treatments.map(({ id, name, description, price, durationMinutes }) => ({
-          id,
-          name,
-          description,
-          price,
-          durationMinutes,
-        })),
+        treatments.map(
+          ({
+            id,
+            name,
+            description,
+            price,
+            durationMinutes,
+            imageId,
+            imageAlt,
+          }) => ({
+            id,
+            name,
+            description,
+            price,
+            durationMinutes,
+            imageId,
+            imageAlt,
+          }),
+        ),
       )
     },
   )

@@ -1,3 +1,4 @@
+import { SalonModal } from '../../components/SalonModal'
 import { SalonInput } from '../../components/selection/SalonInput'
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
@@ -202,26 +203,13 @@ function CalendarPage() {
       </section>
 
       {isFormOpen && (
-        <div
-          className="calendar-modal-backdrop"
-          role="presentation"
-          onClick={() => setIsFormOpen(false)}
+        <SalonModal
+          title="Agendar horário"
+          description="Novo registro na agenda."
+          busy={isSaving}
+          onClose={() => setIsFormOpen(false)}
         >
-          <form
-            className="calendar-modal"
-            onSubmit={handleCreate}
-            onClick={(event) => event.stopPropagation()}
-          >
-            <button
-              className="modal-close"
-              type="button"
-              onClick={() => setIsFormOpen(false)}
-              aria-label="Fechar"
-            >
-              ×
-            </button>
-            <p className="eyebrow">Novo registro</p>
-            <h2>Agendar horário</h2>
+          <form className="booking-form" onSubmit={handleCreate}>
             <label>
               Cliente (ID)
               <SalonInput
@@ -291,7 +279,7 @@ function CalendarPage() {
               {isSaving ? 'Salvando...' : 'Salvar agendamento'}
             </button>
           </form>
-        </div>
+        </SalonModal>
       )}
     </main>
   )

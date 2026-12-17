@@ -20,7 +20,7 @@ export class ScheduleRepository implements IScheduleRepository {
   async options() {
     const client = await this.dbService.getClient()
     try {
-      const employees = await client.query('SELECT e.id,p.name FROM employees e JOIN persons p ON p.id=e.person_id ORDER BY p.name',[])
+      const employees = await client.query('SELECT e.id,e.display_name AS name FROM employees e JOIN persons p ON p.id=e.person_id ORDER BY e.display_name',[])
       const customers = await client.query('SELECT c.id,p.name FROM customers c JOIN persons p ON p.id=c.person_id ORDER BY p.name',[])
       const treatments = await client.query('SELECT id,name,duration_minutes AS duration FROM salon_treatments WHERE is_active ORDER BY name',[])
       return {employees:employees.rows,customers:customers.rows,treatments:treatments.rows}
@@ -42,7 +42,7 @@ export class ScheduleRepository implements IScheduleRepository {
         customer_person.name AS "customerName",
         employees.id AS "employeeId",
         employees.user_id AS "employeeUserId",
-        employee_person.name AS "employeeName",
+        employees.display_name AS "employeeName",
         employee_user.calendar_color AS "calendarColor",
         services.id AS "serviceId",
         schedule_services.treatment_name AS "serviceName",

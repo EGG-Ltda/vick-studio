@@ -90,9 +90,6 @@ export function SupplierEditor({
           </p>
         )}
         <div className="modal-actions">
-          <button type="button" disabled={busy} onClick={onClose}>
-            Cancelar
-          </button>
           <button className="primary-button" disabled={busy}>
             {busy ? 'Salvando…' : 'Salvar fornecedor'}
           </button>

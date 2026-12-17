@@ -23,6 +23,7 @@ for (const key of [
   'document',
   'HTMLElement',
   'HTMLInputElement',
+  'HTMLSelectElement',
   'Node',
   'Event',
   'MouseEvent',
@@ -115,13 +116,18 @@ async function mount(fail = false) {
   })
   return requests
 }
-test('public first booking has exactly four mandatory fields and submits no password or history requests', async () => {
+test('public first booking has five mandatory fields including a masked birth date and submits no password or history requests', async () => {
   const requests = await mount()
   act(() => button('Primeiro agendamento').click())
-  assert.equal(document.querySelectorAll('input[required]').length, 4)
+  assert.equal(
+    document.querySelectorAll('input[required]:not(.salon-selection-native)')
+      .length,
+    5,
+  )
   assert.equal(document.querySelector('input[type=password]'), null)
   for (const [name, value] of Object.entries({
     'Nome completo': 'Cliente Teste',
+    'Data de nascimento': '02102004',
     CPF: '52998224725',
     Telefone: '11999999999',
     'E-mail': 'cliente@example.test',
@@ -136,6 +142,7 @@ test('public first booking has exactly four mandatory fields and submits no pass
     requests.find((r) => r.url.endsWith('/customer/register'))?.body,
     {
       name: 'Cliente Teste',
+      birthDate: '2004-10-02',
       cpf: '52998224725',
       phone: '11999999999',
       email: 'cliente@example.test',
@@ -147,6 +154,26 @@ test('public first booking has exactly four mandatory fields and submits no pass
     false,
   )
 })
+test('birth date uses the shared mask and rejects missing, short, impossible and future dates', async () => {
+  const requests = await mount()
+  act(() => button('Primeiro agendamento').click())
+  const field = label('Data de nascimento')
+  assert.equal(field.required, true)
+  assert.equal(field.autocomplete, 'bday')
+  assert.equal(field.inputMode, 'numeric')
+  for (const invalid of ['', '021004', '29022003', '01012999']) {
+    type(field, invalid)
+    act(() => assert.equal(field.checkValidity(), false))
+  }
+  type(field, '02102004')
+  assert.equal(field.value, '02/10/2004')
+  assert.equal(field.checkValidity(), true)
+  assert.equal(
+    requests.some((request) => request.url.endsWith('/customer/register')),
+    false,
+  )
+})
+
 test('existing customer enters only CPF and email and can retry after a generic identification error', async () => {
   const requests = await mount(true)
   act(() => button('Já possuo cadastro').click())

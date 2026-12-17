@@ -1,3 +1,4 @@
+import { decodeImage } from '@/shared/utils/image'
 import { FastifyInstance } from 'fastify'
 import z from 'zod'
 import { container } from '@/di/bindings'
@@ -119,48 +120,13 @@ export default async function routes(app: FastifyInstance) {
     '/social/art',
     { ...admin, bodyLimit: 4300000 },
     async (req, res) => {
-      const d = parse(
-        z.object({
-          mime: z.enum(['image/png', 'image/jpeg', 'image/webp']),
-          base64: z
-            .string()
-            .max(4194304)
-            .regex(/^[A-Za-z0-9+/]+={0,2}$/),
-        }),
-        req.body,
-      )
-      const bytes = Buffer.from(d.base64, 'base64')
-      if (
-        bytes.length > 3145728 ||
-        bytes.length < 12 ||
-        bytes.toString('base64') !== d.base64
-      )
-        bookingError('Artwork must be a PNG, JPEG or WebP image up to 3 MB.')
-      const png =
-        bytes
-          .subarray(0, 8)
-          .equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])) &&
-        bytes.subarray(12, 16).toString() === 'IHDR'
-      const jpeg =
-        bytes[0] === 255 &&
-        bytes[1] === 216 &&
-        bytes[2] === 255 &&
-        bytes[bytes.length - 2] === 255 &&
-        bytes[bytes.length - 1] === 217
-      const webp =
-        bytes.subarray(0, 4).toString() === 'RIFF' &&
-        bytes.subarray(8, 12).toString() === 'WEBP' &&
-        bytes.readUInt32LE(4) + 8 === bytes.length
-      if (
-        !(d.mime === 'image/png' ? png : d.mime === 'image/jpeg' ? jpeg : webp)
-      )
-        bookingError('Artwork does not match the declared image format.')
+      const { mime, bytes } = decodeImage(req.body)
       return ok(
         res,
         (
           await s.query(
             'INSERT INTO promotion_art(mime,data,created_by) VALUES($1,$2,$3) RETURNING id::int',
-            [d.mime, bytes, req.authUser.id],
+            [mime, bytes, req.authUser.id],
           )
         ).rows[0],
       )

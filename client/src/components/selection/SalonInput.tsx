@@ -1,3 +1,4 @@
+import { maskDateEdit } from './dateMask'
 import { useId, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react'
 import type { ComponentPropsWithRef } from 'react'
 import { SelectionPopover } from './SelectionPopover'
@@ -20,12 +21,15 @@ function TemporalInput({ type, value, defaultValue, id: providedId, className = 
   const native = useRef<HTMLInputElement>(null), field = useRef<HTMLInputElement>(null), anchor = useRef<HTMLSpanElement>(null), icon = useRef<HTMLButtonElement>(null)
   useImperativeHandle(forwardedRef, () => field.current!, [])
   const [uncontrolled, setUncontrolled] = useState(String(defaultValue ?? '')), [draft, setDraft] = useState({ source: String(value ?? defaultValue ?? ''), text: temporalDisplay(type, String(value ?? defaultValue ?? '')) }), [open, setOpen] = useState(false), [invalid, setInvalid] = useState(false)
+  const caret = useRef<number | null>(null)
   const canonical = String(value ?? uncontrolled), display = draft.source === canonical ? draft.text : temporalDisplay(type, canonical)
   const min = props.min === undefined ? undefined : String(props.min), max = props.max === undefined ? undefined : String(props.max)
   const parsed = parseTemporal(type, display)
   const placeholder = type === 'date' ? 'dd/mm/aaaa' : type === 'month' ? 'mm/aaaa' : type === 'time' ? 'hh:mm' : 'dd/mm/aaaa hh:mm'
-  const validityMessage = parsed === null ? `Informe ${type === 'time' ? 'um horário' : 'uma data'} no formato ${placeholder}.` : parsed && !withinBounds(parsed, min, max) ? `Escolha um valor${min ? ` a partir de ${temporalDisplay(type, min)}` : ''}${max ? ` até ${temporalDisplay(type, max)}` : ''}.` : parsed && !temporalStepValid(type, parsed, min, props.step) ? 'Escolha um valor no intervalo permitido.' : ''
+  const validityMessage = props.required && !display.trim() ? 'Preencha este campo.' : parsed === null ? `Informe ${type === 'time' ? 'um horário' : 'uma data'} no formato ${placeholder}.` : parsed && !withinBounds(parsed, min, max) ? `Escolha um valor${min ? ` a partir de ${temporalDisplay(type, min)}` : ''}${max ? ` até ${temporalDisplay(type, max)}` : ''}.` : parsed && !temporalStepValid(type, parsed, min, props.step) ? 'Escolha um valor no intervalo permitido.' : ''
   useLayoutEffect(() => {
+    if (caret.current !== null && document.activeElement === field.current) field.current?.setSelectionRange(caret.current, caret.current)
+    caret.current = null
     native.current?.setCustomValidity(validityMessage)
     field.current?.setCustomValidity(validityMessage)
     const name = accessibleName(native.current)
@@ -58,8 +62,12 @@ function TemporalInput({ type, value, defaultValue, id: providedId, className = 
   }
   const today = type === 'month' ? localDay().slice(0, 7) : type === 'datetime-local' ? `${localDay()}T${String(new Date().getHours()).padStart(2, '0')}:${String(new Date().getMinutes()).padStart(2, '0')}` : localDay()
   return <span className={`salon-selection salon-temporal ${className}`} ref={anchor}>
-    <input {...props} ref={field} id={id} type="text" name={undefined} value={display} defaultValue={undefined} className="salon-temporal-text" placeholder={props.placeholder ?? placeholder} aria-invalid={invalid || props['aria-invalid'] || undefined} aria-describedby={[props['aria-describedby'], invalid && validityMessage ? `${id}-error` : ''].filter(Boolean).join(' ') || undefined} autoComplete={props.autoComplete ?? 'off'} onKeyDown={event => { props.onKeyDown?.(event); if (!event.defaultPrevented && (event.key === 'ArrowDown' || event.key === 'F4')) { event.preventDefault(); show() } }} onBlur={event => { props.onBlur?.(event); if (validityMessage) setInvalid(true) }} onChange={event => {
-      const text = event.target.value, next = parseTemporal(type, text)
+    <input {...props} ref={field} id={id} type="text" inputMode={type === 'date' || type === 'datetime-local' ? 'numeric' : props.inputMode} name={undefined} value={display} defaultValue={undefined} className="salon-temporal-text" placeholder={props.placeholder ?? placeholder} aria-invalid={invalid || props['aria-invalid'] || undefined} aria-describedby={[props['aria-describedby'], invalid && validityMessage ? `${id}-error` : ''].filter(Boolean).join(' ') || undefined} autoComplete={props.autoComplete ?? 'off'} onKeyDown={event => { props.onKeyDown?.(event); if (!event.defaultPrevented && (event.key === 'ArrowDown' || event.key === 'F4')) { event.preventDefault(); show() } }} onBlur={event => { props.onBlur?.(event); if (validityMessage) setInvalid(true) }} onChange={event => {
+      const masked = type === 'date' || type === 'datetime-local'
+        ? maskDateEdit(event.target.value, event.target.selectionStart ?? event.target.value.length, display, (event.nativeEvent as InputEvent).inputType, type === 'datetime-local')
+        : null
+      const text = masked?.text ?? event.target.value, next = parseTemporal(type, text)
+      if (masked) caret.current = masked.caret
       setDraft({ source: canonical, text }); setInvalid(false)
       if (next !== null && native.current) commitNative(native.current, next)
     }} onInvalid={event => { event.preventDefault(); setInvalid(true); field.current?.focus() }} />

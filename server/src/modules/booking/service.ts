@@ -30,7 +30,7 @@ const bookingSelect = `SELECT (SELECT group_id FROM booking_group_members WHERE 
  s.deposit_required::float AS "depositRequired",s.deposit_received::float AS "depositReceived",
  s.deposit_due_at AS "depositDueAt",s.deposit_confirmed_at AS "depositConfirmedAt",u.login AS "depositConfirmedBy",
  s.payment_instructions AS "paymentInstructions",s.cancelled_at AS "cancelledAt",s.cancellation_reason AS "cancellationReason",
- e.id AS "employeeId",ep.name AS "employeeName",e.user_id AS "employeeUserId",
+ e.id AS "employeeId",e.display_name AS "employeeName",e.user_id AS "employeeUserId",
  (SELECT json_agg(json_build_object('id',t.id,'name',st.treatment_name,'price',st.price::float)) FROM salon_schedule_treatments st JOIN salon_treatments t ON t.id=st.treatment_id WHERE st.schedule_id=s.id) AS treatments
  FROM salon_schedules s JOIN customers c ON c.id=s.customer_id JOIN persons p ON p.id=c.person_id
  JOIN salon_schedule_treatments first_t ON first_t.id=(SELECT min(id) FROM salon_schedule_treatments WHERE schedule_id=s.id)
@@ -83,7 +83,7 @@ export class BookingService {
           )
         const person = await client.query(
           'INSERT INTO persons(name,cpf_cnpj,is_pj,created_at,born_at) VALUES($1,$2,false,now(),$3) RETURNING id',
-          [data.name, data.cpf, data.birthDate ?? null],
+          [data.name, data.cpf, data.birthDate],
         )
         const customer = await client.query(
           'INSERT INTO customers(person_id,contact_email,contact_phone,created_at) VALUES($1,$2,$3,now()) RETURNING id',
@@ -199,11 +199,11 @@ export class BookingService {
   async employees(publicOnly = false) {
     return (
       await this.query(
-        `SELECT e.id,p.name,p.cpf_cnpj AS cpf,e.user_id AS "userId",u.email,u.calendar_color AS "calendarColor",e.is_active AS active,
+        `SELECT e.id,e.display_name AS name,p.cpf_cnpj AS cpf,e.user_id AS "userId",u.email,u.calendar_color AS "calendarColor",e.is_active AS active,
       COALESCE((SELECT json_agg(treatment_id) FROM employee_salon_treatments WHERE employee_id=e.id),'[]') AS "treatmentIds",
       COALESCE((SELECT json_agg(json_build_object('weekday',weekday,'opensAt',opens_at,'closesAt',closes_at,'lunchStart',lunch_start) ORDER BY weekday) FROM employee_booking_hours WHERE employee_id=e.id),'[]') AS hours
       FROM employees e JOIN persons p ON p.id=e.person_id JOIN app_users u ON u.id=e.user_id
-      WHERE ($1=false OR (e.is_active AND u.is_active AND u.removed_at IS NULL AND EXISTS(SELECT 1 FROM employee_booking_hours h WHERE h.employee_id=e.id))) ORDER BY p.name`,
+      WHERE ($1=false OR (e.is_active AND u.is_active AND u.removed_at IS NULL AND EXISTS(SELECT 1 FROM employee_booking_hours h WHERE h.employee_id=e.id))) ORDER BY e.display_name`,
         [publicOnly],
       )
     ).rows
@@ -259,7 +259,7 @@ export class BookingService {
       if (id) {
         const current = (
           await client.query(
-            'SELECT person_id,user_id FROM employees WHERE id=$1 FOR UPDATE',
+            'SELECT person_id,user_id,display_name,is_active FROM employees WHERE id=$1 FOR UPDATE',
             [id],
           )
         ).rows[0]
@@ -267,19 +267,49 @@ export class BookingService {
         if (current.user_id !== data.userId)
           bookingError('Employee access cannot be reassigned.')
         await client.query(
-          'UPDATE persons SET name=$1,updated_at=now() WHERE id=$2',
-          [data.name, current.person_id],
+          'UPDATE employees SET display_name=$1,is_active=$2,updated_at=now() WHERE id=$3',
+          [data.name, data.active, id],
         )
         await client.query(
-          'UPDATE employees SET is_active=$1,updated_at=now() WHERE id=$2',
-          [data.active, id],
+          `INSERT INTO access_audit(actor_id,target_user_id,action,previous_data,current_data) VALUES($1,$2,'update_employee_profile',$3,$4)`,
+          [
+            actorId ?? data.userId,
+            data.userId,
+            JSON.stringify({
+              employeeId: id,
+              name: current.display_name,
+              active: current.is_active,
+            }),
+            JSON.stringify({
+              employeeId: id,
+              name: data.name,
+              active: data.active,
+            }),
+          ],
         )
       } else {
+        await client.query('SELECT pg_advisory_xact_lock(70450,hashtext($1))', [
+          data.cpf,
+        ])
         let person = (
-          await client.query('SELECT id FROM persons WHERE cpf_cnpj=$1', [
-            data.cpf,
-          ])
+          await client.query(
+            "SELECT id FROM persons WHERE regexp_replace(cpf_cnpj,'[^0-9]','','g')=$1 FOR KEY SHARE",
+            [data.cpf],
+          )
         ).rows[0]
+        if (
+          person &&
+          (
+            await client.query(
+              'SELECT id FROM employees WHERE person_id=$1 LIMIT 1',
+              [person.id],
+            )
+          ).rows.length
+        )
+          bookingError(
+            'Já existe um funcionário com este CPF. Edite o cadastro existente ou confira o CPF informado.',
+            409,
+          )
         if (!person)
           person = (
             await client.query(
@@ -289,10 +319,22 @@ export class BookingService {
           ).rows[0]
         id = (
           await client.query(
-            'INSERT INTO employees(person_id,user_id,is_active,created_at) VALUES($1,$2,$3,now()) RETURNING id',
-            [person.id, data.userId, data.active],
+            'INSERT INTO employees(person_id,user_id,is_active,display_name,created_at) VALUES($1,$2,$3,$4,now()) RETURNING id',
+            [person.id, data.userId, data.active, data.name],
           )
         ).rows[0].id
+        await client.query(
+          `INSERT INTO access_audit(actor_id,target_user_id,action,previous_data,current_data) VALUES($1,$2,'create_employee','{}',$3)`,
+          [
+            actorId ?? data.userId,
+            data.userId,
+            JSON.stringify({
+              employeeId: id,
+              name: data.name,
+              active: data.active,
+            }),
+          ],
+        )
       }
       await client.query(
         'DELETE FROM employee_salon_treatments WHERE employee_id=$1',

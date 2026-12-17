@@ -26,18 +26,6 @@ export const completeTreatmentSchema = z.object({
 }).refine((value) => (!value.actualStartedAt && !value.actualEndedAt) ||
   (!!value.actualStartedAt && !!value.actualEndedAt && Date.parse(value.actualStartedAt) < Date.parse(value.actualEndedAt)
     && Date.parse(value.actualEndedAt) <= Date.now()), 'Invalid actual attendance interval')
-export const productSchema = z.object({ name: z.string().trim().min(1).max(255), priceCents: cents })
-export const productSaleSchema = z.object({
-  employeeId: z.number().int().positive(),
-  customerId: z.number().int().positive().optional(),
-  soldOn: dateSchema,
-  items: z.array(z.object({
-    productId: z.number().int().positive(),
-    quantity: z.number().int().min(1).max(10000),
-    discountCents: cents.default(0),
-  })).min(1).max(100),
-}).refine((value) => new Set(value.items.map((item) => item.productId)).size === value.items.length, 'Duplicate product')
-
 export type FinanceRecord = {
   id: number; scheduleId: number; employeeId: number; treatmentId: number
   date: string; employee: string; customer: string; treatment: string

@@ -292,7 +292,7 @@ export default async function bookingRoutes(app: FastifyInstance) {
       const own = readOnlyShared
         ? (
             await service.query(
-              'SELECT t.id,st.treatment_name AS name,st.price::float AS price,e.id AS employee_id,p.name AS employee_name FROM salon_schedule_treatments st JOIN salon_treatments t ON t.id=st.treatment_id JOIN employees e ON e.id=st.employee_id JOIN persons p ON p.id=e.person_id WHERE st.schedule_id=$1 AND e.user_id=$2',
+              'SELECT t.id,st.treatment_name AS name,st.price::float AS price,e.id AS employee_id,e.display_name AS employee_name FROM salon_schedule_treatments st JOIN salon_treatments t ON t.id=st.treatment_id JOIN employees e ON e.id=st.employee_id JOIN persons p ON p.id=e.person_id WHERE st.schedule_id=$1 AND e.user_id=$2',
               [id, req.authUser.id],
             )
           ).rows

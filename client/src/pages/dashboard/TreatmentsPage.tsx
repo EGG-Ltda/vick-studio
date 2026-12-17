@@ -229,9 +229,6 @@ function TreatmentsPage() {
             />
             {error && <p role="alert">{error}</p>}
             <div className="modal-actions">
-              <button type="button" onClick={closeForm} disabled={saving}>
-                Cancelar
-              </button>
               <button
                 className="primary-button"
                 type="submit"

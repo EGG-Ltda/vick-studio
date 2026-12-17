@@ -194,6 +194,17 @@
   font: 13px/1.5 Arial, Helvetica, sans-serif;
 }
 .finance-dialog::backdrop { background: rgb(86 32 52 / 35%); }
+.finance-dialog-header {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+.finance-dialog-header .modal-close {
+  position: static;
+  flex-shrink: 0;
+}
 .finance-dialog form {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

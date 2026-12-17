@@ -2,6 +2,47 @@
   max-width: 1200px;
   min-width: 0;
 }
+.customer-identity {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  min-width: 0;
+}
+.customer-identity-copy { min-width: 0; overflow-wrap: anywhere; }
+.customer-avatar,
+.customer-photo-preview {
+  display: inline-flex;
+  position: relative;
+  align-items: center;
+  justify-content: center;
+  width: 96px;
+  height: 96px;
+  flex-shrink: 0;
+  overflow: hidden;
+  border: 1px solid #e7bccc;
+  border-radius: 50%;
+  background: #f7e3ec;
+  color: #951446;
+  font: 600 28px/1 Arial, sans-serif;
+  object-fit: cover;
+}
+.customer-avatar img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+}
+.customer-avatar img.is-loaded { opacity: 1; }
+.customer-avatar[aria-busy="true"] { border-style: dashed; }
+.customer-photo-form label { display: grid; gap: 10px; }
+.customer-photo-form input[type="file"] { max-width: 100%; min-width: 0; }
+.customer-photo-form fieldset { min-width: 0; }
+@media (max-width: 640px) {
+  .customer-identity { align-items: flex-start; gap: 12px; }
+  .customer-identity > .customer-avatar { width: 64px; height: 64px; font-size: 22px; }
+}
 .customer-view .booking-list > button {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

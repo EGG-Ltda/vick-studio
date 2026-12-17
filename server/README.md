@@ -1,5 +1,20 @@
 # Vick Studio Server
 
+## Foto privada das clientes
+
+Execute `npm run db:migrate` para aplicar `019_customer_photos.sql` antes de
+iniciar o backend. As fotos opcionais ficam em `customer_photos`, separadas das
+artes públicas. A tabela possui RLS sem políticas públicas; o backend utiliza a
+conexão do proprietário do banco, como o executor de migrações.
+
+`GET /api/customers/:id/photo` exige consulta de clientes e valida o alcance do
+usuário. Inclusão/substituição por `PUT` e remoção por `DELETE` exigem
+`clients.edit` e o mesmo alcance. JPEG, PNG e WebP são validados por tipo,
+conteúdo e limite de 3 MB. A resposta binária usa `private, no-store`, varia pelo
+cookie e não é servida por rotas públicas. A substituição/remoção é auditada sem
+copiar bytes ou base64 para a auditoria. Não modifica dados cadastrais, reservas
+ou pagamentos; cadastros sem foto continuam funcionando com iniciais.
+
 ## Finance module
 
 Completed Agenda items now appear automatically in production reports. Existing

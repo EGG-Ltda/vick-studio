@@ -998,7 +998,7 @@ test(
         alice,
         cpf,
       })
-      await require('./treatment-images.cases.cjs')({ t, request, requireStatus, db, master, professional, base })
+      await require('./customer-photos.cases.cjs')({ t, request, requireStatus, db, base, master, manager, professional })
       await require('./passwordless-booking.cases.cjs')({
         t,
         request,

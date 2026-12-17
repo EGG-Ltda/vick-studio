@@ -29,6 +29,7 @@
   flex: 1;
 }
 .inventory-toolbar input:not([type='checkbox']) {
+  min-height: 44px;
   width: 100%;
   padding: 12px 14px;
   border: 1px solid #e8bbcc;
@@ -36,6 +37,11 @@
   background: #fefbfc;
   color: #69384b;
   box-sizing: border-box;
+}
+.inventory-toolbar > button,
+.inventory-toolbar > .inventory-check {
+  min-height: 44px;
+  margin-block: 0;
 }
 .inventory-check {
   display: flex !important;
@@ -124,8 +130,15 @@
 .inventory-card-actions {
   display: flex;
   flex-wrap: wrap;
+  align-items: stretch;
   gap: 8px;
   margin-top: auto;
+}
+.inventory-card-actions > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
 }
 .inventory-closing-balance {
   display: grid;

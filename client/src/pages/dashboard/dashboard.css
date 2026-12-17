@@ -680,6 +680,17 @@ body:has(.dashboard-shell) {
   min-height: 44px;
   padding: 8px 12px;
 }
+.schedule-date-navigation .schedule-day-arrow {
+  display: grid;
+  place-items: center;
+  min-width: 52px;
+  min-height: 48px;
+  padding: 0;
+}
+.schedule-day-arrow svg {
+  width: 26px;
+  height: 26px;
+}
 .schedule-date-navigation input:focus-visible {
   outline: 2px solid #ae3d68;
   outline-offset: 3px;

@@ -250,8 +250,8 @@ export default function SchedulePage() {
       )}
       <div className="schedule-toolbar">
         <div className="schedule-date-navigation">
-          <button aria-label="Dia anterior" onClick={() => move(-1)}>
-            ‹
+          <button type="button" className="schedule-day-arrow" aria-label="Dia anterior" onClick={() => move(-1)}>
+            <SalonIcon name="setaEsquerda" />
           </button>
           <label>
             Data{' '}
@@ -266,8 +266,8 @@ export default function SchedulePage() {
               }}
             />
           </label>
-          <button aria-label="Próximo dia" onClick={() => move(1)}>
-            ›
+          <button type="button" className="schedule-day-arrow" aria-label="Próximo dia" onClick={() => move(1)}>
+            <SalonIcon name="setaDireita" />
           </button>
           <button onClick={() => setDate(today())}>Hoje</button>
         </div>

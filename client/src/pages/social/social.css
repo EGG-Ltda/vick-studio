@@ -158,11 +158,6 @@
 }
 .social-sidebar-chevron {
   margin-left: auto;
-  flex-shrink: 0;
-  transition: transform 180ms;
-}
-.social-sidebar-toggle[aria-expanded='true'] .social-sidebar-chevron {
-  transform: rotate(90deg);
 }
 .social-sidebar-active .social-sidebar-toggle {
   color: #941445;

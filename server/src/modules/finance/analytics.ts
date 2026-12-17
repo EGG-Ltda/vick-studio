@@ -63,6 +63,15 @@ export async function financialLines(client: IGenericDatabaseClient, filter: Fin
     JOIN employees e ON e.id=sa.employee_id JOIN persons ep ON ep.id=e.person_id
     LEFT JOIN customers c ON c.id=sa.customer_id LEFT JOIN persons cp ON cp.id=c.person_id
     WHERE sa.status='completed'
+    UNION ALL
+    SELECT -m.id,'product','inventory:'||m.product_id||':walk-in',m.product_id,sale.product_name,
+      (m.created_at AT TIME ZONE 'America/Sao_Paulo')::date,NULL,NULL,e.id,
+      COALESCE(ep.name,u.login),u.id,NULL,'Venda avulsa',-m.quantity,
+      sale.gross_cents,0,sale.gross_cents,sale.supplier_cents,NULL,NULL,NULL
+    FROM inventory_walk_in_sales sale JOIN inventory_movements m ON m.id=sale.movement_id
+    JOIN app_users u ON u.id=m.created_by
+    LEFT JOIN LATERAL (SELECT id,person_id FROM employees WHERE user_id=u.id ORDER BY is_active DESC,id LIMIT 1) e ON true
+    LEFT JOIN persons ep ON ep.id=e.person_id
   ), lines AS (SELECT * FROM procedure_lines UNION ALL SELECT * FROM product_lines),
   totals AS (SELECT order_id,sum(final_cents) AS cents,
     sum(final_cents) FILTER(WHERE kind='procedure') AS service_cents,

@@ -53,6 +53,7 @@ test('financial records, filters, precision, security, reversals and Excel agree
     app.register(require('@fastify/cookie'))
     app.register(require('../dist/modules/finance/routes').default,{prefix:'/api'})
     app.register(require('../dist/modules/finance-reports/routes').default,{prefix:'/api'})
+    app.register(require('../dist/modules/inventory/routes').default,{prefix:'/api'})
     app.register(require('../dist/modules/schedule/routes').default,{prefix:'/api'})
     app.register(require('../dist/modules/transactions/routes').default,{prefix:'/api'})
     app.setErrorHandler((error,_req,res)=>res.status(error.statusCode??500).send({success:false,message:error.message}))
@@ -71,12 +72,12 @@ test('financial records, filters, precision, security, reversals and Excel agree
     assert.equal((await request('GET',endpoint,undefined,3)).statusCode,403)
     assert.equal((await request('GET','/api/transactions?page=0',undefined,3)).statusCode,403)
     assert.equal((await request('GET',`/api/finance-reports/export?${params}`,undefined,3)).statusCode,403)
-    assert.equal((await request('POST','/api/finance-reports/products',{name:'Denied',priceCents:1},3)).statusCode,403)
+    assert.equal((await request('POST','/api/finance-reports/products',{name:'Denied',priceCents:1},3)).statusCode,404)
     await pool.query(`INSERT INTO app_user_permissions(user_id,permission_id,created_at)
       SELECT 2,id,NOW() FROM app_permissions WHERE name='finance.read'`)
     assert.equal((await request('GET',endpoint,undefined,2)).statusCode,200)
     assert.equal((await request('GET',`/api/finance-reports/export?${params}`,undefined,2)).statusCode,403)
-    assert.equal((await request('POST','/api/finance-reports/products',{name:'Denied',priceCents:1},2)).statusCode,403)
+    assert.equal((await request('POST','/api/finance-reports/products',{name:'Denied',priceCents:1},2)).statusCode,404)
     assert.equal((await request('GET',endpoint)).json().data.summary.totalCents,12*10025+12*20010,'Completed agenda items are included automatically')
     for(let id=1;id<=24;id++) {
       const response=await request('POST','/api/finance-reports/treatments',{scheduleItemId:id,performedOn:'2020-01-10',quantity:1,discountCents:25,
@@ -119,17 +120,14 @@ test('financial records, filters, precision, security, reversals and Excel agree
     let employeesTotal=0
     workbook.getWorksheet('Resumo por funcionário').eachRow((row,index)=>{if(index>1)employeesTotal+=Math.round(row.getCell(3).value*100)})
     assert.equal(employeesTotal,total)
-    const created=await request('POST','/api/finance-reports/products',{name:'Óleo de cutícula',priceCents:1050})
-    assert.equal(created.statusCode,200)
-    const productId=created.json().data.id
-    const sold=await request('POST','/api/finance-reports/sales',{employeeId:1,customerId:1,soldOn:'2020-01-10',items:[{productId,quantity:3,discountCents:50}]})
-    assert.equal(sold.statusCode,200,sold.body)
+    assert.equal((await request('POST','/api/finance-reports/products',{name:'Removed',priceCents:1050})).statusCode,404)
+    assert.equal((await request('POST','/api/finance-reports/sales',{})).statusCode,404)
+    const productId=(await pool.query("INSERT INTO salon_products(name,price_cents) VALUES('Óleo de cutícula',1050) RETURNING id")).rows[0].id
+    const saleId=(await pool.query("INSERT INTO salon_product_sales(employee_id,customer_id,sold_on,created_by) VALUES(1,1,'2020-01-10',1) RETURNING id")).rows[0].id
+    await pool.query("INSERT INTO salon_product_sale_items(sale_id,product_id,product_name,quantity,unit_price_cents,discount_cents) VALUES($1,$2,'Óleo de cutícula',3,1050,50)",[saleId,productId])
     assert.equal((await request('GET',endpoint)).json().data.productTotalCents,3100)
     assert.equal((await request('GET',endpoint+'&treatmentId=2')).json().data.productTotalCents,3100,'Treatment filter must not affect the separate product category')
-    const badSale=await request('POST','/api/finance-reports/sales',{employeeId:1,soldOn:'2020-01-10',items:[{productId,quantity:1,discountCents:999999}]})
-    assert.equal(badSale.statusCode,400)
-    assert.equal((await request('GET',endpoint)).json().data.productTotalCents,3100,'Failed sales must roll back completely')
-    assert.equal((await request('POST',`/api/finance-reports/sales/${sold.json().data.id}/reverse`,{reason:'Customer return'})).statusCode,200)
+    assert.equal((await request('POST',`/api/finance-reports/sales/${saleId}/reverse`,{reason:'Customer return'})).statusCode,200)
     assert.equal((await request('GET',endpoint)).json().data.productTotalCents,0)
     assert.equal((await request('POST','/api/finance-reports/treatments/1/reverse',{reason:'Service cancelled'})).statusCode,200)
     assert.equal((await request('POST','/api/finance-reports/treatments/1/reverse',{reason:'Repeat reversal'})).statusCode,404)
@@ -176,10 +174,28 @@ test('financial records, filters, precision, security, reversals and Excel agree
     await pool.query("INSERT INTO order_consumptions(schedule_id,description,quantity,unit_price,request_key,created_by,product_id,product_kind,supplier_percent,supplier_cents,created_at) VALUES($1,'Produto da comanda',1,20,gen_random_uuid(),2,$2,'consigned',20,400,'2020-03-10 09:30-03')",[march,stocked])
     await pool.query("UPDATE salon_schedules SET status='completed',completed_at='2020-03-10 10:00-03' WHERE id=$1",[march])
     await pool.query("INSERT INTO salon_transactions(method_id,type_id,is_debit,description,value,created_at,order_id,ledger_kind) VALUES((SELECT min(id) FROM payment_methods),(SELECT min(id) FROM transaction_types),false,'Payment',50,'2020-03-10 09:30-03',$1,'payment')",[march])
+    const salePath = `/api/inventory/products/${stocked}/sales`
+    const methodId = (await pool.query('SELECT min(id) AS id FROM payment_methods WHERE removed_at IS NULL')).rows[0].id
+    const payload = { quantity: 2, methodId, requestKey: require('node:crypto').randomUUID() }
+    const sale = await request('POST', salePath, payload)
+    assert.equal(sale.statusCode, 200, sale.body)
+    assert.deepEqual((await request('POST', salePath, payload)).json(), sale.json())
+    assert.equal((await pool.query('SELECT stock FROM inventory_products WHERE id=$1', [stocked])).rows[0].stock, 8)
+    const day = (await pool.query("SELECT (now() AT TIME ZONE 'America/Sao_Paulo')::date::text AS day")).rows[0].day
+    const sales = (await request('GET', `/api/finance-reports/report?start=${day}&end=${day}`)).json().data
+    assert.ok(sales.records.some(row => row.item === 'Produto da comanda' && row.finalCents === 4000 && row.orderId === null))
+    const ledger = (await request('GET', `/api/finance?from=${day}&to=${day}`)).json().data
+    const receipts = ledger.items.filter(row => row.description === 'Venda avulsa: Produto da comanda')
+    assert.equal(receipts.length, 1)
+    assert.equal(receipts[0].amount, 40)
+    assert.equal(receipts[0].isDebit, false)
+    console.log('Venda avulsa validada: estoque 10 -> 8 e um recebimento de R$ 40.')
     const marchParams='start=2020-03-01&end=2020-03-31'
-    const insights=(await request('GET','/api/finance-reports/insights?'+marchParams)).json().data
+    const insightsResponse=await request('GET','/api/finance-reports/insights?'+marchParams)
+    assert.equal(insightsResponse.statusCode,200,insightsResponse.body)
+    const insights=insightsResponse.json().data
     assert.equal(insights.customers[0].receivedCents,5000,'Client receipts come from recorded payments, not production value')
-    assert.equal(insights.products.find(r=>r.id===`inventory:${stocked}`).stock,10)
+    assert.ok(!Object.hasOwn(insights.products.find(r=>r.id===`inventory:${stocked}`),'stock'))
     assert.equal(insights.summary.revenueCents,32000,'Agenda + comanda products are combined without extra manual entries')
     assert.equal(insights.summary.procedureCount,2)
     assert.equal(insights.procedures.reduce((sum,row)=>sum+row.quantity,0),2)

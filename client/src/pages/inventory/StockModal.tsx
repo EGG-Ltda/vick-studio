@@ -19,10 +19,8 @@ export function StockModal({
 }) {
   const [data, setData] = useState<Page<Movement> | null>(null),
     [page, setPage] = useState(0),
-    [revision, setRevision] = useState(0),
     [busy, setBusy] = useState(false),
-    [error, setError] = useState(''),
-    [notice, setNotice] = useState('')
+    [error, setError] = useState('')
   const [kind, setKind] = useState(product.active ? 'entry' : 'loss'),
     [quantity, setQuantity] = useState('1'),
     [cost, setCost] = useState(String(product.acquisitionCost ?? 0)),
@@ -41,12 +39,11 @@ export function StockModal({
         if (!c.signal.aborted) setError(cause.message)
       })
     return () => c.abort()
-  }, [product.id, page, revision])
+  }, [product.id, page])
   async function save(e: FormEvent) {
     e.preventDefault()
     setBusy(true)
     setError('')
-    setNotice('')
     const body = JSON.stringify({
       kind,
       quantity: Number(quantity),
@@ -67,12 +64,8 @@ export function StockModal({
         }),
       })
       request.current = null
-      setReason('')
-      setQuantity('1')
-      setNotice('Movimentação registrada.')
-      setPage(0)
-      setRevision((r) => r + 1)
       onChanged()
+      onClose()
     } catch (cause) {
       setError(
         cause instanceof Error ? cause.message : 'Não foi possível movimentar.',
@@ -93,7 +86,6 @@ export function StockModal({
           {error}
         </p>
       )}
-      {notice && <p role="status">{notice}</p>}
       {canStock && (
         <form className="booking-form" onSubmit={save}>
           <fieldset disabled={busy}>

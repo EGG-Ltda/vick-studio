@@ -63,8 +63,11 @@ export default async function bookingRoutes(app: FastifyInstance) {
   const limited = { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }
   app.post('/customer/register', limited, async (req, res) => {
     const data = RegistrationSchema.safeParse(req.body)
-    if (!data.success)
+    if (!data.success) {
+      if (data.error.issues.some((issue) => issue.path[0] === 'birthDate'))
+        bookingError('Informe uma data de nascimento válida, que não seja futura.')
       bookingError('Informe nome completo, CPF, telefone e e-mail válidos.')
+    }
     return loginSession(await service.register(data.data), res)
   })
   app.post('/customer/login', limited, async (req, res) => {
@@ -292,7 +295,7 @@ export default async function bookingRoutes(app: FastifyInstance) {
       const own = readOnlyShared
         ? (
             await service.query(
-              'SELECT t.id,st.treatment_name AS name,st.price::float AS price,e.id AS employee_id,p.name AS employee_name FROM salon_schedule_treatments st JOIN salon_treatments t ON t.id=st.treatment_id JOIN employees e ON e.id=st.employee_id JOIN persons p ON p.id=e.person_id WHERE st.schedule_id=$1 AND e.user_id=$2',
+              'SELECT t.id,st.treatment_name AS name,st.price::float AS price,e.id AS employee_id,e.display_name AS employee_name FROM salon_schedule_treatments st JOIN salon_treatments t ON t.id=st.treatment_id JOIN employees e ON e.id=st.employee_id JOIN persons p ON p.id=e.person_id WHERE st.schedule_id=$1 AND e.user_id=$2',
               [id, req.authUser.id],
             )
           ).rows

@@ -22,6 +22,7 @@ const paths = {
   setaDireita: 'm9 5 7 7-7 7',
   sair: 'M9 4H4v16h5m5-12 4 4-4 4m-6-4h13',
   tv: 'M3 4h18v13H3V4Zm5 17h8m-4-4v4',
+  'tv-expand': 'M3 4h18v13H3V4Zm5 17h8m-4-4v4M6 9V7h3m-3 0 3 3m9 2v2h-3m3 0-3-3',
 } as const
 
 export type SalonIconName = keyof typeof paths

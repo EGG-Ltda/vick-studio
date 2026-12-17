@@ -6,6 +6,8 @@ export type PublicTreatment = {
   description: string
   price: number
   durationMinutes: number
+  imageId?: number | null
+  imageAlt?: string
 }
 export type Dependency = {
   requiredTreatmentId: number

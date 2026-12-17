@@ -3,6 +3,7 @@ const { randomUUID } = require('node:crypto')
 module.exports = async ({ t, request, requireStatus, db, cpf, employeeId }) => {
   const profile = {
     name: 'Cliente Sem Senha',
+    birthDate: '2004-02-29',
     cpf: cpf(129876543),
     email: 'sem.senha@example.test',
     phone: '(11) 98888-7777',
@@ -17,10 +18,12 @@ module.exports = async ({ t, request, requireStatus, db, cpf, employeeId }) => {
       200,
     )
   await t.test(
-    'passwordless: four mandatory fields, normalization, no credentials or personal data returned',
+    'passwordless: five mandatory fields including birth date, normalization, no credentials or personal data returned',
     async () => {
       for (const changes of [
         { name: 'Só' },
+        { birthDate: undefined },
+        { birthDate: '2003-02-29' },
         { cpf: '11111111111' },
         { phone: '' },
         { email: 'inválido' },
@@ -46,13 +49,13 @@ module.exports = async ({ t, request, requireStatus, db, cpf, employeeId }) => {
       assert.match(identified.cookie, /customerSession=/)
       account = (
         await db.query(
-          'SELECT a.*,p.name,p.cpf_cnpj,p.born_at FROM customer_accounts a JOIN customers c ON c.id=a.customer_id JOIN persons p ON p.id=c.person_id WHERE a.email=$1',
+          'SELECT a.*,p.name,p.cpf_cnpj,p.born_at::text AS born_at FROM customer_accounts a JOIN customers c ON c.id=a.customer_id JOIN persons p ON p.id=c.person_id WHERE a.email=$1',
           [profile.email],
         )
       ).rows[0]
       assert.equal(account.password_hash, null)
       assert.equal(account.phone, '11988887777')
-      assert.equal(account.born_at, null)
+      assert.equal(account.born_at, profile.birthDate)
       assert.deepEqual(
         requireStatus(
           await request('GET', '/customer/session', identified.cookie),
@@ -69,18 +72,24 @@ module.exports = async ({ t, request, requireStatus, db, cpf, employeeId }) => {
         await request('POST', '/customer/register', '', {
           ...profile,
           name: 'Não sobrescrever',
+          birthDate: '2000-01-01',
           email: 'outro@example.test',
         }),
         409,
       )
       const same = (
         await db.query(
-          'SELECT p.name,a.email,a.phone FROM persons p JOIN customers c ON c.person_id=p.id JOIN customer_accounts a ON a.customer_id=c.id WHERE p.cpf_cnpj=$1',
+          'SELECT p.name,p.born_at::text AS birth_date,a.email,a.phone FROM persons p JOIN customers c ON c.person_id=p.id JOIN customer_accounts a ON a.customer_id=c.id WHERE p.cpf_cnpj=$1',
           [profile.cpf],
         )
       ).rows
       assert.deepEqual(same, [
-        { name: profile.name, email: profile.email, phone: '11988887777' },
+        {
+          name: profile.name,
+          birth_date: profile.birthDate,
+          email: profile.email,
+          phone: '11988887777',
+        },
       ])
       const next = {
         ...profile,
@@ -166,6 +175,11 @@ module.exports = async ({ t, request, requireStatus, db, cpf, employeeId }) => {
         )
       ).rows[0].id
       const response = await identify({ cpf: offlineCpf, email })
+      assert.equal(
+        (await db.query('SELECT born_at FROM persons WHERE id=$1', [person]))
+          .rows[0].born_at,
+        null,
+      )
       assert.deepEqual(response.body.data, {
         identified: true,
         scope: 'booking',

@@ -17,13 +17,14 @@ export const CpfSchema = z
   .refine(validCpf, 'Invalid CPF')
 export const BirthDateSchema = z.iso.date().refine(
   (value) =>
+    value >= '0001-01-01' &&
     value <=
-    new Intl.DateTimeFormat('en-CA', {
-      timeZone: 'America/Sao_Paulo',
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-    }).format(new Date()),
+      new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'America/Sao_Paulo',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+      }).format(new Date()),
   'Birth date cannot be in the future',
 )
 export const RegistrationSchema = z.object({
@@ -33,7 +34,7 @@ export const RegistrationSchema = z.object({
     .min(3)
     .max(255)
     .refine((name) => name.split(/\s+/).length > 1, 'Full name is required'),
-  birthDate: BirthDateSchema.optional(),
+  birthDate: BirthDateSchema,
   cpf: CpfSchema,
   phone: z
     .string()

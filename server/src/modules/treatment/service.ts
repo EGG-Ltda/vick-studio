@@ -11,6 +11,7 @@ import {
 } from '@/core/treatment'
 import { inject, injectable } from 'inversify'
 import z from 'zod'
+import { bookingError } from '../booking/service'
 import { saveDependencies } from '../dependencies/rules'
 
 @injectable()
@@ -32,6 +33,15 @@ export class TreatmentService implements ITreatmentService {
     return this.work
       .transaction(async (client) => {
         await client.query('SELECT pg_advisory_xact_lock(70440,1)', [])
+        if (
+          data.imageId != null &&
+          !(
+            await client.query('SELECT id FROM promotion_art WHERE id=$1', [
+              data.imageId,
+            ])
+          ).rows.length
+        )
+          bookingError('Imagem não encontrada. Envie a imagem novamente.', 400)
         const row = await this.treatmentRepo.create(data, client)
         await saveDependencies(client, row.id, data.dependencies)
         return { ...row, dependencies: data.dependencies }
@@ -43,6 +53,15 @@ export class TreatmentService implements ITreatmentService {
     return this.work
       .transaction(async (client) => {
         await client.query('SELECT pg_advisory_xact_lock(70440,1)', [])
+        if (
+          data.imageId != null &&
+          !(
+            await client.query('SELECT id FROM promotion_art WHERE id=$1', [
+              data.imageId,
+            ])
+          ).rows.length
+        )
+          bookingError('Imagem não encontrada. Envie a imagem novamente.', 400)
         const row = await this.treatmentRepo.update(data, client)
         if (!row) return row
         if (data.dependencies !== undefined)

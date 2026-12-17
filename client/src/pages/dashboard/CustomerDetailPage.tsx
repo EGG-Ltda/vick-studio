@@ -1,3 +1,5 @@
+import { CustomerAvatar } from './CustomerAvatar'
+import { CustomerPhotoModal } from './CustomerPhotoModal'
 import { SalonInput } from '../../components/selection/SalonInput'
 import { SalonSelect } from '../../components/selection/SalonSelect'
 import { useAuth } from '../../core/auth/useAuth'
@@ -63,6 +65,8 @@ export default function CustomerDetailPage() {
     phone: '',
     birthDate: '',
   })
+  const [photoOpen, setPhotoOpen] = useState(false)
+  const [photoNotice, setPhotoNotice] = useState('')
   const loadedCustomerId = customer?.id
   const canReadFinancial =
     allowed(user, 'clients.financial') && customer?.canViewFinancial
@@ -198,36 +202,75 @@ export default function CustomerDetailPage() {
       {customer && customer.id === Number(id) && (
         <>
           <header className="dashboard-view-header">
-            <div>
-              <span className="salon-eyebrow">História & cuidado</span>
-              <h1>{customer.name}</h1>
-              <p>
-                CPF {customer.cpf} · {customer.email ?? 'Sem e-mail'} ·{' '}
-                {customer.phone ?? 'Sem telefone'} · Nascimento:{' '}
-                {customer.birthDate
-                  ? customer.birthDate.split('-').reverse().join('/')
-                  : 'Não informado'}
-              </p>
+            <div className="customer-identity">
+              <CustomerAvatar
+                id={customer.id}
+                name={customer.name}
+                photoVersion={customer.photoVersion}
+              />
+              <div className="customer-identity-copy">
+                <span className="salon-eyebrow">História & cuidado</span>
+                <h1>{customer.name}</h1>
+                <p>
+                  CPF {customer.cpf} · {customer.email ?? 'Sem e-mail'} ·{' '}
+                  {customer.phone ?? 'Sem telefone'} · Nascimento:{' '}
+                  {customer.birthDate
+                    ? customer.birthDate.split('-').reverse().join('/')
+                    : 'Não informado'}
+                </p>
+              </div>
             </div>
             {customer.canEdit && allowed(user, 'clients.edit') && (
-              <button
-                className="primary-button"
-                onClick={() => {
-                  setForm({
-                    birthDate: customer.birthDate ?? '',
-                    name: customer.name,
-                    cpf: customer.cpf,
-                    email: customer.email ?? '',
-                    phone: customer.phone ?? '',
-                  })
-                  setError('')
-                  setEditing(true)
-                }}
-              >
-                Editar cadastro
-              </button>
+              <div className="schedule-actions">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPhotoNotice('')
+                    setPhotoOpen(true)
+                  }}
+                >
+                  {customer.photoVersion ? 'Alterar foto' : 'Adicionar foto'}
+                </button>
+                <button
+                  className="primary-button"
+                  onClick={() => {
+                    setForm({
+                      birthDate: customer.birthDate ?? '',
+                      name: customer.name,
+                      cpf: customer.cpf,
+                      email: customer.email ?? '',
+                      phone: customer.phone ?? '',
+                    })
+                    setError('')
+                    setEditing(true)
+                  }}
+                >
+                  Editar cadastro
+                </button>
+              </div>
             )}
           </header>
+          {photoNotice && <p role="status">{photoNotice}</p>}
+          {photoOpen && customer.canEdit && allowed(user, 'clients.edit') && (
+            <CustomerPhotoModal
+              key={customer.id}
+              id={customer.id}
+              name={customer.name}
+              photoVersion={customer.photoVersion}
+              onClose={() => setPhotoOpen(false)}
+              onSaved={(version) => {
+                setCustomer((current) =>
+                  current ? { ...current, photoVersion: version } : current,
+                )
+                setPhotoOpen(false)
+                setPhotoNotice(
+                  version
+                    ? 'Foto salva com sucesso.'
+                    : 'Foto removida com sucesso.',
+                )
+              }}
+            />
+          )}
           {customer.historyScope === 'assigned' && (
             <p className="booking-availability-notice">
               Seu acesso mostra apenas os agendamentos vinculados a você. Os

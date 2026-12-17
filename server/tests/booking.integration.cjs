@@ -998,6 +998,7 @@ test(
         alice,
         cpf,
       })
+      await require('./customer-photos.cases.cjs')({ t, request, requireStatus, db, base, master, manager, professional })
       await require('./passwordless-booking.cases.cjs')({
         t,
         request,
@@ -1006,6 +1007,7 @@ test(
         cpf,
         employeeId,
       })
+      await require('./employee-identity.cases.cjs')({t,request,requireStatus,db,master,manager,professional,cpf})
       await t.test(
         'availability respects disabled professionals and logout invalidates customer session',
         async () => {

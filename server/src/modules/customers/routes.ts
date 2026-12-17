@@ -39,6 +39,40 @@ export default async function customerRoutes(app: FastifyInstance) {
   app.get('/customers/access', secured, async (req, res) =>
     ok(res, await service.access(req.authUser)),
   )
+  app.get<{ Params: { id: string } }>(
+    '/customers/:id/photo',
+    secured,
+    async (req, res) => {
+      res.header('Cache-Control', 'private, no-store').header('Vary', 'Cookie')
+      const photo = await service.photo(req.authUser, id(req.params.id))
+      return res
+        .header('Content-Type', photo.mime)
+        .header('X-Content-Type-Options', 'nosniff')
+        .send(photo.data)
+    },
+  )
+  app.put<{ Params: { id: string } }>(
+    '/customers/:id/photo',
+    { ...secured, bodyLimit: 4300000 },
+    async (req, res) => {
+      res.header('Cache-Control', 'private, no-store')
+      return ok(
+        res,
+        await service.savePhoto(req.authUser, id(req.params.id), req.body),
+      )
+    },
+  )
+  app.delete<{ Params: { id: string } }>(
+    '/customers/:id/photo',
+    secured,
+    async (req, res) => {
+      res.header('Cache-Control', 'private, no-store')
+      return ok(
+        res,
+        await service.savePhoto(req.authUser, id(req.params.id), null, true),
+      )
+    },
+  )
   app.get('/customers', secured, async (req, res) => {
     const query = parse(
       z.object({

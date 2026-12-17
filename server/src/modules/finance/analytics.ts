@@ -21,7 +21,7 @@ export async function financialLines(client: IGenericDatabaseClient, filter: Fin
       COALESCE(f.treatment_name,st.treatment_name,t.name) AS item,
       COALESCE(f.performed_on,(COALESCE(s.completed_at,s.schedule_ended_at) AT TIME ZONE 'America/Sao_Paulo')::date) AS day,
       s.id AS order_id,NULL::int AS sale_id,e.id AS employee_id,
-      COALESCE(f.employee_name,ep.name) AS employee,e.user_id AS owner_user_id,
+      COALESCE(f.employee_name,e.display_name) AS employee,e.user_id AS owner_user_id,
       s.customer_id,COALESCE(f.customer_name,cp.name) AS customer,
       COALESCE(f.quantity,1) AS quantity,
       COALESCE(f.gross_cents,round(COALESCE(st.gross_price,st.price)*100)::bigint) AS gross_cents,
@@ -43,7 +43,7 @@ export async function financialLines(client: IGenericDatabaseClient, filter: Fin
       COALESCE(oc.product_id,0) AS item_id,oc.description AS item,
       (oc.created_at AT TIME ZONE 'America/Sao_Paulo')::date AS day,
       s.id AS order_id,NULL::int AS sale_id,e.id AS employee_id,
-      COALESCE(ep.name,u.login||' (sem funcionário vinculado)') AS employee,u.id AS owner_user_id,
+      COALESCE(e.display_name,u.login||' (sem funcionário vinculado)') AS employee,u.id AS owner_user_id,
       s.customer_id,cp.name AS customer,oc.quantity,
       round(oc.unit_price*oc.quantity*100)::bigint AS gross_cents,0::bigint AS discount_cents,
       round(oc.unit_price*oc.quantity*100)::bigint AS final_cents,
@@ -57,12 +57,21 @@ export async function financialLines(client: IGenericDatabaseClient, filter: Fin
     WHERE oc.voided_at IS NULL AND s.status='completed' AND s.annulled_at IS NULL
     UNION ALL
     SELECT i.id,'product','legacy:'||i.product_id,i.product_id,i.product_name,sa.sold_on,
-      NULL,sa.id,e.id,ep.name,e.user_id,sa.customer_id,COALESCE(cp.name,'Não informado'),i.quantity,
+      NULL,sa.id,e.id,e.display_name,e.user_id,sa.customer_id,COALESCE(cp.name,'Não informado'),i.quantity,
       i.gross_cents,i.discount_cents,i.final_cents,NULL,NULL,NULL,NULL
     FROM salon_product_sale_items i JOIN salon_product_sales sa ON sa.id=i.sale_id
     JOIN employees e ON e.id=sa.employee_id JOIN persons ep ON ep.id=e.person_id
     LEFT JOIN customers c ON c.id=sa.customer_id LEFT JOIN persons cp ON cp.id=c.person_id
     WHERE sa.status='completed'
+    UNION ALL
+    SELECT -m.id,'product','inventory:'||m.product_id||':walk-in',m.product_id,sale.product_name,
+      (m.created_at AT TIME ZONE 'America/Sao_Paulo')::date,NULL,NULL,e.id,
+      COALESCE(ep.name,u.login),u.id,NULL,'Venda avulsa',-m.quantity,
+      sale.gross_cents,0,sale.gross_cents,sale.supplier_cents,NULL,NULL,NULL
+    FROM inventory_walk_in_sales sale JOIN inventory_movements m ON m.id=sale.movement_id
+    JOIN app_users u ON u.id=m.created_by
+    LEFT JOIN LATERAL (SELECT id,person_id FROM employees WHERE user_id=u.id ORDER BY is_active DESC,id LIMIT 1) e ON true
+    LEFT JOIN persons ep ON ep.id=e.person_id
   ), lines AS (SELECT * FROM procedure_lines UNION ALL SELECT * FROM product_lines),
   totals AS (SELECT order_id,sum(final_cents) AS cents,
     sum(final_cents) FILTER(WHERE kind='procedure') AS service_cents,

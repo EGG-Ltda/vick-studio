@@ -391,7 +391,7 @@ export async function linkedPlan(
   if (!group) return null
   const members = (
     await c.query(
-      'SELECT m.node_key AS key,m.schedule_id AS id,s.schedule_started_at AS "startsAt",s.schedule_ended_at AS "endsAt",s.status,(SELECT p.name FROM salon_schedule_treatments st JOIN employees e ON e.id=st.employee_id JOIN persons p ON p.id=e.person_id WHERE st.schedule_id=s.id ORDER BY st.id LIMIT 1) AS "employeeName" FROM booking_group_members m JOIN salon_schedules s ON s.id=m.schedule_id WHERE m.group_id=$1 ORDER BY m.node_key',
+      'SELECT m.node_key AS key,m.schedule_id AS id,s.schedule_started_at AS "startsAt",s.schedule_ended_at AS "endsAt",s.status,(SELECT e.display_name FROM salon_schedule_treatments st JOIN employees e ON e.id=st.employee_id JOIN persons p ON p.id=e.person_id WHERE st.schedule_id=s.id ORDER BY st.id LIMIT 1) AS "employeeName" FROM booking_group_members m JOIN salon_schedules s ON s.id=m.schedule_id WHERE m.group_id=$1 ORDER BY m.node_key',
       [group.id],
     )
   ).rows

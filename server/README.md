@@ -1,5 +1,20 @@
 # Vick Studio Server
 
+## Foto privada das clientes
+
+Execute `npm run db:migrate` para aplicar `019_customer_photos.sql` antes de
+iniciar o backend. As fotos opcionais ficam em `customer_photos`, separadas das
+artes públicas. A tabela possui RLS sem políticas públicas; o backend utiliza a
+conexão do proprietário do banco, como o executor de migrações.
+
+`GET /api/customers/:id/photo` exige consulta de clientes e valida o alcance do
+usuário. Inclusão/substituição por `PUT` e remoção por `DELETE` exigem
+`clients.edit` e o mesmo alcance. JPEG, PNG e WebP são validados por tipo,
+conteúdo e limite de 3 MB. A resposta binária usa `private, no-store`, varia pelo
+cookie e não é servida por rotas públicas. A substituição/remoção é auditada sem
+copiar bytes ou base64 para a auditoria. Não modifica dados cadastrais, reservas
+ou pagamentos; cadastros sem foto continuam funcionando com iniciais.
+
 ## Finance module
 
 Completed Agenda items now appear automatically in production reports. Existing
@@ -275,10 +290,14 @@ o backend atualizado. A permissão de alteração continua sendo `promotions.man
 
 Execute `npm run db:migrate` antes de iniciar esta versão. A migração
 `016_passwordless_customer_booking.sql` preserva cadastros, hashes anteriores e
-histórico. Novos cadastros públicos não recebem senha; a data de nascimento não
-é exigida neste fluxo de quatro campos, e os valores anteriores são preservados.
+histórico. Novos cadastros públicos não recebem senha e exigem data de nascimento
+real, não futura, além dos dados de identificação. O campo público reutiliza a
+máscara DD/MM/AAAA e envia somente a data ISO (AAAA-MM-DD), sem converter fusos.
+O valor é salvo no campo existente `persons.born_at`, utilizado nos detalhes e
+aniversariantes. Esta obrigatoriedade não exige migração nem preenche registros
+antigos: a identificação por CPF/e-mail continua funcionando sem nascimento.
 
-- `POST /customer/register`: nome completo, CPF, e-mail e telefone obrigatórios.
+- `POST /customer/register`: nome completo, CPF, e-mail, telefone e data de nascimento obrigatórios.
 - `POST /customer/login`: CPF e e-mail correspondentes ao mesmo cadastro.
 - Ambas as respostas e `GET /customer/session` retornam somente
   `{identified:true, scope:"booking"}`, sem os dados pessoais localizados.
@@ -298,3 +317,17 @@ promove uma sessão a `verified`; esse alcance representa autenticação forte
 separada e não é concedido por CPF/e-mail. Os cenários antigos de regressão usam
 sessões verificadas criadas somente na massa isolada de testes. Os novos cenários
 `passwordless-booking.cases.cjs` testam o fluxo público real sem essa concessão.
+
+### Imagem opcional dos serviços
+
+Execute `npm run db:migrate` para aplicar `018_treatment_images.sql` antes de
+iniciar esta versão do backend. Os serviços existentes permanecem sem imagem.
+O upload em `/api/treatment-images` exige `services.manage` e aceita JPEG, PNG e
+WebP de até 3 MB, validando MIME, base64 e assinatura do conteúdo. Os bytes são
+armazenados em `promotion_art`, reutilizando a estrutura dos pacotes, sem novo
+serviço de armazenamento ou variável de ambiente.
+
+O cadastro salva somente a referência e a descrição acessível. Substituir ou
+remover a imagem não apaga arquivos compartilhados com pacotes e não altera
+reservas, preços ou regras históricas. Uploads não vinculados seguem a política
+atual das imagens de pacotes: permanecem armazenados, sem limpeza automática.

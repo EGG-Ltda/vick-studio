@@ -1,3 +1,5 @@
+import { ServiceImage } from '../../components/ServiceImage'
+import '../../components/serviceImage.css'
 import { PublicPromotions } from '../social/PublicPromotions'
 import { useEffect, useState } from 'react'
 import { listTreatments } from '../../core/api/treatments'
@@ -131,6 +133,7 @@ function HomePage() {
         <div className="home-treatment-grid">
           {treatments.map((treatment) => (
             <article className="home-treatment-card" key={treatment.id}>
+              <ServiceImage className="home-treatment-image" imageId={treatment.imageId} alt={treatment.imageAlt || treatment.name} />
               <h3>{treatment.name}</h3>
               <p>{treatment.description}</p>
               <strong>{treatment.price.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</strong>
@@ -210,6 +213,9 @@ function HomePage() {
 
       <footer className="home-footer">
         <span>Vick Florez · Cuidado, beleza e bem-estar.</span>
+        <a className="home-footer-credit" href="https://egg-corporation.vercel.app/" target="_blank" rel="noopener noreferrer">
+          <strong>@eggcorporation</strong>
+        </a>
         <a className="home-text-link" href="#home-title">Voltar ao início <span aria-hidden="true">↑</span></a>
       </footer>
       </div>

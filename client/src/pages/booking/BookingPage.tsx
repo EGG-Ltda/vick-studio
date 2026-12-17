@@ -81,6 +81,7 @@ export default function BookingPage() {
     [created, setCreated] = useState<BookingOrder | null>(null)
   const [form, setForm] = useState({
     name: '',
+    birthDate: '',
     cpf: '',
     phone: '',
     email: '',
@@ -129,6 +130,7 @@ export default function BookingPage() {
       setSession(account)
       setForm({
         name: '',
+        birthDate: '',
         cpf: '',
         phone: '',
         email: '',
@@ -237,6 +239,25 @@ export default function BookingPage() {
                         />
                       </label>
 
+                      <label>
+                        Data de nascimento
+                        <SalonInput
+                          required
+                          type="date"
+                          autoComplete="bday"
+                          max={new Intl.DateTimeFormat('en-CA', {
+                            timeZone: 'America/Sao_Paulo',
+                            year: 'numeric',
+                            month: '2-digit',
+                            day: '2-digit',
+                          }).format(new Date())}
+                          min="0001-01-01"
+                          value={form.birthDate}
+                          onChange={(event) =>
+                            setForm({ ...form, birthDate: event.target.value })
+                          }
+                        />
+                      </label>
                       <label>
                         Telefone
                         <SalonInput

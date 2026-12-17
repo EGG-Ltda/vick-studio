@@ -275,10 +275,14 @@ o backend atualizado. A permissão de alteração continua sendo `promotions.man
 
 Execute `npm run db:migrate` antes de iniciar esta versão. A migração
 `016_passwordless_customer_booking.sql` preserva cadastros, hashes anteriores e
-histórico. Novos cadastros públicos não recebem senha; a data de nascimento não
-é exigida neste fluxo de quatro campos, e os valores anteriores são preservados.
+histórico. Novos cadastros públicos não recebem senha e exigem data de nascimento
+real, não futura, além dos dados de identificação. O campo público reutiliza a
+máscara DD/MM/AAAA e envia somente a data ISO (AAAA-MM-DD), sem converter fusos.
+O valor é salvo no campo existente `persons.born_at`, utilizado nos detalhes e
+aniversariantes. Esta obrigatoriedade não exige migração nem preenche registros
+antigos: a identificação por CPF/e-mail continua funcionando sem nascimento.
 
-- `POST /customer/register`: nome completo, CPF, e-mail e telefone obrigatórios.
+- `POST /customer/register`: nome completo, CPF, e-mail, telefone e data de nascimento obrigatórios.
 - `POST /customer/login`: CPF e e-mail correspondentes ao mesmo cadastro.
 - Ambas as respostas e `GET /customer/session` retornam somente
   `{identified:true, scope:"booking"}`, sem os dados pessoais localizados.

@@ -27,6 +27,8 @@ export class TreatmentRepository implements ITreatmentRepository {
       SELECT
         id,
         COALESCE((SELECT json_agg(json_build_object('requiredTreatmentId',d.required_treatment_id,'position',d.position,'sameDay',d.same_day,'consecutive',d.consecutive,'minMinutes',d.min_minutes,'maxMinutes',d.max_minutes) ORDER BY d.required_treatment_id) FROM treatment_dependencies d WHERE d.treatment_id=salon_treatments.id),'[]') AS dependencies,
+        image_id::int AS "imageId",
+        image_alt AS "imageAlt",
         name,
         description,
         price::float8 AS price,
@@ -67,11 +69,13 @@ export class TreatmentRepository implements ITreatmentRepository {
     const query: string = `
       INSERT INTO salon_treatments (
         name, description, price,
-        duration_minutes, is_active, created_at
+        duration_minutes, is_active, created_at, image_id, image_alt
       )
-      VALUES ($1, $2, $3, $4, true, NOW())
+      VALUES ($1, $2, $3, $4, true, NOW(), $5, $6)
       RETURNING
         id,
+        image_id::int AS "imageId",
+        image_alt AS "imageAlt",
         name,
         description,
         price::float8 AS price,
@@ -86,6 +90,8 @@ export class TreatmentRepository implements ITreatmentRepository {
         data.description,
         data.price,
         data.durationMinutes,
+        data.imageId ?? null,
+        data.imageAlt ?? '',
       ])
       .then((result) => result.rows[0])
   }
@@ -102,11 +108,15 @@ export class TreatmentRepository implements ITreatmentRepository {
         price = $3,
         duration_minutes = $4,
         is_active = $5,
+        image_id = CASE WHEN $9 THEN $7::bigint ELSE image_id END,
+        image_alt = CASE WHEN $9 AND $7::bigint IS NULL THEN '' ELSE COALESCE($8, image_alt) END,
         updated_at = NOW()
       WHERE
         id = $6
       RETURNING
         id,
+        image_id::int AS "imageId",
+        image_alt AS "imageAlt",
         name,
         description,
         price::float8 AS price,
@@ -124,6 +134,9 @@ export class TreatmentRepository implements ITreatmentRepository {
         data.durationMinutes,
         data.isActive,
         data.id,
+        data.imageId ?? null,
+        data.imageAlt ?? null,
+        data.imageId !== undefined,
       ])
       .then((result) => result.rows[0])
   }

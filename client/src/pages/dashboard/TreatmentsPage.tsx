@@ -1,3 +1,4 @@
+import { ServiceImageEditor } from '../../components/ServiceImageEditor'
 import { SalonInput } from '../../components/selection/SalonInput'
 import { useAuth } from '../../core/auth/useAuth'
 import { allowed } from '../../core/auth/permissions'
@@ -17,6 +18,9 @@ function TreatmentsPage() {
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
+  const [uploading, setUploading] = useState(false)
+  const [imageId, setImageId] = useState<number | null>(null)
+  const [imageAlt, setImageAlt] = useState('')
   const [dependencies, setDependencies] = useState<Dependency[]>([])
   useEffect(() => {
     const controller = new AbortController()
@@ -42,7 +46,9 @@ function TreatmentsPage() {
     price: '',
   })
   function closeForm() {
-    if (saving) return
+    if (saving || uploading) return
+    setImageId(null)
+    setImageAlt('')
     setError('')
     setForm({ name: '', description: '', duration: '', price: '' })
     setEditingId(null)
@@ -51,6 +57,8 @@ function TreatmentsPage() {
   }
   function editTreatment(treatment: Treatment) {
     setError('')
+    setImageId(treatment.imageId ?? null)
+    setImageAlt(treatment.imageAlt ?? '')
     setEditingId(treatment.id)
     setDependencies(treatment.dependencies ?? [])
     setForm({
@@ -63,6 +71,7 @@ function TreatmentsPage() {
   }
   async function addTreatment(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (uploading) return
     setSaving(true)
     setError('')
     try {
@@ -73,6 +82,8 @@ function TreatmentsPage() {
           durationMinutes: Number(form.duration),
           price: Number(form.price),
           dependencies,
+          imageId,
+          imageAlt,
           isActive:
             treatments.find((item) => item.id === editingId)?.isActive ?? true,
         },
@@ -84,6 +95,8 @@ function TreatmentsPage() {
           : current.map((item) => (item.id === saved.id ? saved : item)),
       )
       setForm({ name: '', description: '', duration: '', price: '' })
+      setImageId(null)
+      setImageAlt('')
       setEditingId(null)
       setDependencies([])
       setShowForm(false)
@@ -135,7 +148,7 @@ function TreatmentsPage() {
           <button
             className="primary-button"
             type="button"
-            disabled={saving}
+            disabled={saving || uploading}
             onClick={() => {
               setError('')
               setDependencies([])
@@ -153,10 +166,10 @@ function TreatmentsPage() {
           title={editingId !== null ? 'Editar serviço' : 'Novo serviço'}
           description="Personalize os cuidados oferecidos pelo seu Studio."
           onClose={closeForm}
-          busy={saving}
+          busy={saving || uploading}
         >
           <form className="user-form" onSubmit={addTreatment}>
-            <fieldset disabled={saving} className="treatment-form-fields">
+            <fieldset disabled={saving || uploading} className="treatment-form-fields">
               <label>
                 Nome
                 <SalonInput
@@ -206,19 +219,20 @@ function TreatmentsPage() {
                 />
               </label>
             </fieldset>
+            <ServiceImageEditor imageId={imageId} imageAlt={imageAlt} disabled={saving} onBusyChange={setUploading} onChange={(id, alt) => { setImageId(id); setImageAlt(alt) }} />
             <DependencyEditor
               value={dependencies}
               onChange={setDependencies}
               treatments={treatments}
               editingId={editingId}
-              disabled={saving}
+              disabled={saving || uploading}
             />
             {error && <p role="alert">{error}</p>}
             <div className="modal-actions">
               <button
                 className="primary-button"
                 type="submit"
-                disabled={saving}
+                disabled={saving || uploading}
               >
                 {editingId !== null ? 'Salvar alterações' : 'Cadastrar serviço'}
               </button>
@@ -266,7 +280,7 @@ function TreatmentsPage() {
                 {allowed(user, 'services.manage') && (
                   <button
                     type="button"
-                    disabled={saving}
+                    disabled={saving || uploading}
                     onClick={() => editTreatment(treatment)}
                     aria-label={`Editar ${treatment.name}`}
                   >
@@ -277,7 +291,7 @@ function TreatmentsPage() {
                   <button
                     type="button"
                     aria-label={`${treatment.isActive ? 'Desabilitar' : 'Habilitar'} ${treatment.name}`}
-                    disabled={saving}
+                    disabled={saving || uploading}
                     onClick={() => void toggleTreatment(treatment)}
                   >
                     {treatment.isActive ? 'Desabilitar' : 'Habilitar'}

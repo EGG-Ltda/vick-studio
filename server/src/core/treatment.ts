@@ -4,6 +4,8 @@ import z from 'zod'
 import { DependenciesSchema } from '@/modules/dependencies/rules'
 
 export const TreatmentSchema = z.object({
+  imageId: z.number().int().positive().nullable().default(null),
+  imageAlt: z.string().max(255).default(''),
   dependencies: DependenciesSchema.default([]),
   id: z.int(),
   name: z.string().min(1).max(255),
@@ -16,6 +18,8 @@ export const TreatmentSchema = z.object({
 })
 
 export const TreatmentCreateSchema = z.object({
+  imageId: z.number().int().positive().nullable().optional(),
+  imageAlt: z.string().trim().max(255).optional(),
   dependencies: DependenciesSchema.default([]),
   name: z.string().min(1).max(255),
   description: z.string().min(1).max(1023),
@@ -24,6 +28,8 @@ export const TreatmentCreateSchema = z.object({
 })
 
 export const TreatmentUpdateSchema = z.object({
+  imageId: z.number().int().positive().nullable().optional(),
+  imageAlt: z.string().trim().max(255).optional(),
   dependencies: DependenciesSchema.optional(),
   id: z.int(),
   name: z.string().min(1).max(255),

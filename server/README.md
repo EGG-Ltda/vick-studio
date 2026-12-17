@@ -299,24 +299,16 @@ separada e não é concedido por CPF/e-mail. Os cenários antigos de regressão 
 sessões verificadas criadas somente na massa isolada de testes. Os novos cenários
 `passwordless-booking.cases.cjs` testam o fluxo público real sem essa concessão.
 
-### Nome e identidade do funcionário
+### Imagem opcional dos serviços
 
-A migração `017_employee_display_name.sql` copia o nome atual para
-`employees.display_name`, preservando IDs, pessoas, usuários, permissões,
-agendamentos e lançamentos. Execute `npm run db:migrate` antes de iniciar o backend.
-O nome informado no formulário passa a ser salvo no funcionário, inclusive quando
-o CPF corresponde a uma pessoa já cadastrada como cliente. Editar esse nome não
-renomeia a pessoa, outros funcionários ou o usuário responsável pela alteração.
-Novos funcionários com CPF já vinculado a outro funcionário são recusados;
-tentativas concorrentes são serializadas pelo CPF normalizado.
+Execute `npm run db:migrate` para aplicar `018_treatment_images.sql` antes de
+iniciar esta versão do backend. Os serviços existentes permanecem sem imagem.
+O upload em `/api/treatment-images` exige `services.manage` e aceita JPEG, PNG e
+WebP de até 3 MB, validando MIME, base64 e assinatura do conteúdo. Os bytes são
+armazenados em `promotion_art`, reutilizando a estrutura dos pacotes, sem novo
+serviço de armazenamento ou variável de ambiente.
 
-Agenda, catálogo público, comanda, ausências, comissões e consultas atuais usam
-o nome do funcionário. Nomes e preços armazenados nos registros financeiros
-históricos continuam preservados. Criação e edição registram responsável, usuário
-vinculado e valores anteriores/novos em `access_audit`, sem CPF ou credenciais.
-
-Cadastros antigos que compartilham `person_id` não são excluídos nem renomeados
-por inferência. O script somente de consulta `scripts/review-employee-identities.sql`
-identifica esses vínculos para revisão com a equipe. Nomes confirmados podem ser
-corrigidos individualmente no formulário de funcionário; não se deve adivinhar
-nomes antigos pelo login nem substituir nomes históricos em massa.
+O cadastro salva somente a referência e a descrição acessível. Substituir ou
+remover a imagem não apaga arquivos compartilhados com pacotes e não altera
+reservas, preços ou regras históricas. Uploads não vinculados seguem a política
+atual das imagens de pacotes: permanecem armazenados, sem limpeza automática.

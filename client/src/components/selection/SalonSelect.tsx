@@ -1,3 +1,4 @@
+import { SalonIcon } from '../SalonIcon'
 import { Children, isValidElement, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode, SelectHTMLAttributes, KeyboardEvent } from 'react'
 import { SelectionPopover } from './SelectionPopover'
@@ -65,7 +66,7 @@ export function SalonSelect({ children, value, defaultValue, className = '', id:
   return <span className={`salon-selection salon-select ${className}`}>
     <select {...props} autoFocus={false} ref={native} id={`${id}-native`} data-salon-label={providedId} className="salon-selection-native" tabIndex={-1} aria-hidden="true" value={value} defaultValue={defaultValue} onChange={event => { setUncontrolled(event.target.value); setInvalid(false); onChange?.(event) }} onInvalid={event => { event.preventDefault(); setInvalid(true); trigger.current?.focus(); onInvalid?.(event) }}>{children}</select>
     <button ref={trigger} id={id} type="button" className="salon-selection-trigger" role="combobox" aria-expanded={open} aria-controls={listId} aria-haspopup="listbox" aria-activedescendant={open ? `${listId}-${active}` : undefined} aria-required={props.required || undefined} aria-invalid={invalid || props['aria-invalid'] || undefined} aria-describedby={props['aria-describedby']} aria-labelledby={props['aria-labelledby']} disabled={props.disabled} autoFocus={props.autoFocus} onKeyDown={keydown} onClick={() => open ? close() : show()}>
-      <span className={`salon-selection-value${!selected?.value ? ' is-placeholder' : ''}`}>{selected?.label || 'Selecione'}</span><span className="salon-selection-chevron" aria-hidden="true">⌄</span>
+      <span className={`salon-selection-value${!selected?.value ? ' is-placeholder' : ''}`}>{selected?.label || 'Selecione'}</span><span className="salon-selection-chevron dropdown-chevron"><SalonIcon name="setaBaixo" /></span>
     </button>
     {open && popup && <SelectionPopover id={listId} anchor={trigger} host={popup.host} onClose={close} role="listbox" label={popup.label} className="salon-select-options">
       {!options.length && <p className="salon-selection-empty">Nenhuma opção disponível</p>}

@@ -15,20 +15,20 @@ import './dashboard.css'
 const navigation: { label: string; path: string; icon: SalonIconName }[] = [
   { label: 'Agenda', path: routePaths.schedule, icon: 'agenda' },
 
-  { label: 'Estoque', path: routePaths.products, icon: 'servicos' },
+  { label: 'Produtos', path: routePaths.products, icon: 'estoque' },
   { label: 'Financeiro', path: routePaths.finance, icon: 'financeiro' },
   { label: 'Funcionários', path: routePaths.employees, icon: 'funcionarios' },
   { label: 'Serviços', path: routePaths.treatments, icon: 'servicos' },
   {
     label: 'Configurações da agenda',
     path: routePaths.bookingSettings,
-    icon: 'agenda',
+    icon: 'configuracoesAgenda',
   },
   { label: 'Usuários', path: routePaths.users, icon: 'usuarios' },
   {
     label: 'Funcionalidades por perfil',
     path: routePaths.permissions,
-    icon: 'usuarios',
+    icon: 'perfil',
   },
 ]
 
@@ -99,18 +99,9 @@ function DashboardPage() {
               >
                 <SalonIcon name="social" />
                 <span>Social</span>
-                <svg
-                  className="social-sidebar-chevron"
-                  width="16"
-                  height="16"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                  aria-hidden="true"
-                >
-                  <path d="m9 5 7 7-7 7" />
-                </svg>
+                <span className="social-sidebar-chevron dropdown-chevron">
+                  <SalonIcon name="setaBaixo" />
+                </span>
               </button>
               {socialOpen && (
                 <div className="social-sidebar-links" id="social-sidebar-links">

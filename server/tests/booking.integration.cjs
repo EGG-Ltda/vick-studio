@@ -1006,6 +1006,7 @@ test(
         cpf,
         employeeId,
       })
+      await require('./employee-identity.cases.cjs')({t,request,requireStatus,db,master,manager,professional,cpf})
       await t.test(
         'availability respects disabled professionals and logout invalidates customer session',
         async () => {

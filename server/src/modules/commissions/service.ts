@@ -35,7 +35,7 @@ export class CommissionService {
       )
   }
   async employee(actor: AppUser, id: number, c?: IGenericDatabaseClient) {
-    const sql = `SELECT e.id,e.commission_version AS version,p.name FROM employees e JOIN persons p ON p.id=e.person_id WHERE e.id=$1 AND ($2::boolean OR (e.user_id=$3 AND e.is_active))`
+    const sql = `SELECT e.id,e.commission_version AS version,e.display_name AS name FROM employees e JOIN persons p ON p.id=e.person_id WHERE e.id=$1 AND ($2::boolean OR (e.user_id=$3 AND e.is_active))`
     const row = (
       await (c
         ? c.query(sql, [id, salonWide(actor), actor.id])
@@ -48,7 +48,7 @@ export class CommissionService {
     return {
       employees: (
         await this.query(
-          'SELECT e.id,p.name FROM employees e JOIN persons p ON p.id=e.person_id WHERE $1::boolean OR (e.user_id=$2 AND e.is_active) ORDER BY p.name,e.id',
+          'SELECT e.id,e.display_name AS name FROM employees e JOIN persons p ON p.id=e.person_id WHERE $1::boolean OR (e.user_id=$2 AND e.is_active) ORDER BY e.display_name,e.id',
           [salonWide(actor), actor.id],
         )
       ).rows,
@@ -141,7 +141,7 @@ export class CommissionService {
   ) {
     const rows = (
       await this.query(
-        `SELECT e.id AS "employeeId",p.name AS "employeeName",t.id AS "treatmentId",t.name,r.standard_percent::float AS "standardPercent",r.package_percent::float AS "packagePercent" FROM employees e JOIN persons p ON p.id=e.person_id JOIN employee_salon_treatments et ON et.employee_id=e.id JOIN salon_treatments t ON t.id=et.treatment_id LEFT JOIN employee_commission_rates r ON r.employee_id=e.id AND r.treatment_id=t.id WHERE ($1::boolean OR (e.user_id=$2 AND e.is_active)) AND ($3::int IS NULL OR e.id=$3) AND ($4::int IS NULL OR t.id=$4) ORDER BY p.name,e.id,t.name,t.id LIMIT 21 OFFSET $5`,
+        `SELECT e.id AS "employeeId",e.display_name AS "employeeName",t.id AS "treatmentId",t.name,r.standard_percent::float AS "standardPercent",r.package_percent::float AS "packagePercent" FROM employees e JOIN persons p ON p.id=e.person_id JOIN employee_salon_treatments et ON et.employee_id=e.id JOIN salon_treatments t ON t.id=et.treatment_id LEFT JOIN employee_commission_rates r ON r.employee_id=e.id AND r.treatment_id=t.id WHERE ($1::boolean OR (e.user_id=$2 AND e.is_active)) AND ($3::int IS NULL OR e.id=$3) AND ($4::int IS NULL OR t.id=$4) ORDER BY e.display_name,e.id,t.name,t.id LIMIT 21 OFFSET $5`,
         [
           salonWide(actor),
           actor.id,
@@ -163,7 +163,7 @@ export class CommissionService {
       page: number
     },
   ) {
-    const cte = `WITH movements AS (SELECT 'c'||c.id AS id,c.id AS "commissionId",c.employee_id,c.treatment_id,c.schedule_id,'recognition'::text AS kind,c.amount AS amount,c.gross_amount,c.percent,c.treatment_name,c.recognized_at AS date,c.closing_id,NULL::text AS reason FROM employee_commissions c UNION ALL SELECT 'a'||a.id,c.id,c.employee_id,c.treatment_id,c.schedule_id,a.kind,-a.amount,c.gross_amount,c.percent,c.treatment_name,a.created_at,a.closing_id,a.reason FROM employee_commission_adjustments a JOIN employee_commissions c ON c.id=a.commission_id), filtered AS (SELECT m.*,p.name AS "employeeName" FROM movements m JOIN employees e ON e.id=m.employee_id JOIN persons p ON p.id=e.person_id WHERE ($1::boolean OR (e.user_id=$2 AND e.is_active)) AND ($3::int IS NULL OR m.employee_id=$3) AND ($4::int IS NULL OR m.treatment_id=$4) AND m.date>=($5::date::timestamp AT TIME ZONE 'America/Sao_Paulo') AND m.date<(($6::date+1)::timestamp AT TIME ZONE 'America/Sao_Paulo'))`
+    const cte = `WITH movements AS (SELECT 'c'||c.id AS id,c.id AS "commissionId",c.employee_id,c.treatment_id,c.schedule_id,'recognition'::text AS kind,c.amount AS amount,c.gross_amount,c.percent,c.treatment_name,c.recognized_at AS date,c.closing_id,NULL::text AS reason FROM employee_commissions c UNION ALL SELECT 'a'||a.id,c.id,c.employee_id,c.treatment_id,c.schedule_id,a.kind,-a.amount,c.gross_amount,c.percent,c.treatment_name,a.created_at,a.closing_id,a.reason FROM employee_commission_adjustments a JOIN employee_commissions c ON c.id=a.commission_id), filtered AS (SELECT m.*,e.display_name AS "employeeName" FROM movements m JOIN employees e ON e.id=m.employee_id JOIN persons p ON p.id=e.person_id WHERE ($1::boolean OR (e.user_id=$2 AND e.is_active)) AND ($3::int IS NULL OR m.employee_id=$3) AND ($4::int IS NULL OR m.treatment_id=$4) AND m.date>=($5::date::timestamp AT TIME ZONE 'America/Sao_Paulo') AND m.date<(($6::date+1)::timestamp AT TIME ZONE 'America/Sao_Paulo'))`
     const args = [
       salonWide(actor),
       actor.id,
@@ -313,7 +313,7 @@ export class CommissionService {
     const order = await customer.authorizeOrder(actor, id)
     const rows = (
       await this.query(
-        `SELECT c.id,c.employee_id AS "employeeId",p.name AS "employeeName",c.treatment_name AS name,c.is_package AS "isPackage",c.gross_amount::float AS "grossAmount",c.percent::float AS percent,c.amount::float AS amount,c.closing_id AS "closingId",(SELECT COALESCE(sum(amount),0)::float FROM employee_commission_adjustments WHERE commission_id=c.id) AS reversed,(SELECT COALESCE(sum(amount),0)::float FROM employee_commission_adjustments WHERE commission_id=c.id AND closing_id IS NULL) AS "pendingAdjustment" FROM employee_commissions c JOIN employees e ON e.id=c.employee_id JOIN persons p ON p.id=e.person_id WHERE schedule_id=$1 AND ($2::boolean OR (e.user_id=$3 AND e.is_active)) ORDER BY c.id`,
+        `SELECT c.id,c.employee_id AS "employeeId",e.display_name AS "employeeName",c.treatment_name AS name,c.is_package AS "isPackage",c.gross_amount::float AS "grossAmount",c.percent::float AS percent,c.amount::float AS amount,c.closing_id AS "closingId",(SELECT COALESCE(sum(amount),0)::float FROM employee_commission_adjustments WHERE commission_id=c.id) AS reversed,(SELECT COALESCE(sum(amount),0)::float FROM employee_commission_adjustments WHERE commission_id=c.id AND closing_id IS NULL) AS "pendingAdjustment" FROM employee_commissions c JOIN employees e ON e.id=c.employee_id JOIN persons p ON p.id=e.person_id WHERE schedule_id=$1 AND ($2::boolean OR (e.user_id=$3 AND e.is_active)) ORDER BY c.id`,
         [id, salonWide(actor), actor.id],
       )
     ).rows

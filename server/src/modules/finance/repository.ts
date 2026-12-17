@@ -1,7 +1,7 @@
 import { financialLines } from './analytics'
 import { databaseServiceId, IDatabaseService, IGenericDatabaseClient } from '@/core/db'
 import { MASTER_USER_ID } from '@/core/config'
-import { FinanceFilter, FinanceRecord, ProductRecord, financeError, safeMoney, completeTreatmentSchema, productSchema, productSaleSchema } from '@/core/finance'
+import { FinanceFilter, FinanceRecord, ProductRecord, financeError, safeMoney, completeTreatmentSchema } from '@/core/finance'
 import { inject, injectable } from 'inversify'
 import z from 'zod'
 
@@ -37,19 +37,16 @@ export class FinanceRepository {
 
   async options() {
     return this.connection(async (client) => {
-      const employees = await client.query('SELECT e.id, p.name FROM employees e JOIN persons p ON p.id=e.person_id ORDER BY p.name', [])
+      const employees = await client.query('SELECT e.id, e.display_name AS name FROM employees e JOIN persons p ON p.id=e.person_id ORDER BY e.display_name', [])
       const treatments = await client.query('SELECT id, name FROM salon_treatments ORDER BY name', [])
-      const customers = await client.query('SELECT c.id, p.name FROM customers c JOIN persons p ON p.id=c.person_id ORDER BY p.name', [])
-      const products = await client.query('SELECT id, name, price_cents AS "priceCents" FROM salon_products WHERE is_active ORDER BY name', [])
-      return { employees: employees.rows, treatments: treatments.rows, customers: customers.rows,
-        products: products.rows.map((row: {id:number;name:string;priceCents:string}) => ({ ...row, priceCents: safeMoney(row.priceCents) })) }
+      return { employees: employees.rows, treatments: treatments.rows }
     })
   }
 
   async pending(start: string, end: string) {
     return this.connection(async (client) => (await client.query(`
       SELECT st.id, s.id AS "scheduleId", to_char(s.schedule_started_at,'YYYY-MM-DD HH24:MI') AS date,
-        ep.name AS employee, cp.name AS customer, t.name AS treatment, st.price::text AS price
+        e.display_name AS employee, cp.name AS customer, t.name AS treatment, st.price::text AS price
       FROM salon_schedule_treatments st JOIN salon_schedules s ON s.id=st.schedule_id
       JOIN employees e ON e.id=st.employee_id JOIN persons ep ON ep.id=e.person_id
       JOIN customers c ON c.id=s.customer_id JOIN persons cp ON cp.id=c.person_id
@@ -76,7 +73,7 @@ export class FinanceRepository {
   async complete(input: z.infer<typeof completeTreatmentSchema>, userId: number) {
     return this.transaction(async (client) => {
       const { rows } = await client.query(`SELECT st.*, s.customer_id, s.schedule_started_at, s.status AS order_status,
-        ep.name AS employee_name, cp.name AS customer_name, COALESCE(st.treatment_name,t.name) AS treatment_name,
+        e.display_name AS employee_name, cp.name AS customer_name, COALESCE(st.treatment_name,t.name) AS treatment_name,
         (st.price * 100)::bigint AS cents,
         ($2::date <= (CURRENT_TIMESTAMP AT TIME ZONE 'America/Sao_Paulo')::date
           AND $2::date >= s.schedule_started_at::date) AS valid_date
@@ -99,28 +96,6 @@ export class FinanceRepository {
       [item.id,item.schedule_id,item.employee_id,item.customer_id,item.treatment_id,item.employee_name,item.customer_name,item.treatment_name,
         input.performedOn,input.quantity,item.cents,input.discountCents,input.actualStartedAt ?? null,input.actualEndedAt ?? null,userId])
       return result.rows[0]
-    })
-  }
-
-  async createProduct(input: z.infer<typeof productSchema>) {
-    return this.connection(async (client) => (await client.query(
-      'INSERT INTO salon_products(name,price_cents) VALUES ($1,$2) RETURNING id', [input.name,input.priceCents])).rows[0])
-  }
-
-  async sell(input: z.infer<typeof productSaleSchema>, userId: number) {
-    return this.transaction(async (client) => {
-      const { rows } = await client.query(`INSERT INTO salon_product_sales(employee_id,customer_id,sold_on,created_by)
-        SELECT $1,$2,$3,$4 WHERE $3::date <= (CURRENT_TIMESTAMP AT TIME ZONE 'America/Sao_Paulo')::date RETURNING id`,
-      [input.employeeId,input.customerId ?? null,input.soldOn,userId])
-      if (!rows[0]) throw financeError('Future sales are not allowed')
-      for (const item of input.items) {
-        const product = (await client.query('SELECT * FROM salon_products WHERE id=$1 AND is_active FOR SHARE', [item.productId])).rows[0]
-        if (!product) throw financeError('Product not found',404)
-        if (item.discountCents > safeMoney(product.price_cents) * item.quantity) throw financeError('Discount exceeds gross amount')
-        await client.query(`INSERT INTO salon_product_sale_items(sale_id,product_id,product_name,quantity,unit_price_cents,discount_cents)
-          VALUES($1,$2,$3,$4,$5,$6)`, [rows[0].id,item.productId,product.name,item.quantity,product.price_cents,item.discountCents])
-      }
-      return rows[0]
     })
   }
 

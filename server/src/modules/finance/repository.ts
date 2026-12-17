@@ -37,7 +37,7 @@ export class FinanceRepository {
 
   async options() {
     return this.connection(async (client) => {
-      const employees = await client.query('SELECT e.id, p.name FROM employees e JOIN persons p ON p.id=e.person_id ORDER BY p.name', [])
+      const employees = await client.query('SELECT e.id, e.display_name AS name FROM employees e JOIN persons p ON p.id=e.person_id ORDER BY e.display_name', [])
       const treatments = await client.query('SELECT id, name FROM salon_treatments ORDER BY name', [])
       return { employees: employees.rows, treatments: treatments.rows }
     })
@@ -46,7 +46,7 @@ export class FinanceRepository {
   async pending(start: string, end: string) {
     return this.connection(async (client) => (await client.query(`
       SELECT st.id, s.id AS "scheduleId", to_char(s.schedule_started_at,'YYYY-MM-DD HH24:MI') AS date,
-        ep.name AS employee, cp.name AS customer, t.name AS treatment, st.price::text AS price
+        e.display_name AS employee, cp.name AS customer, t.name AS treatment, st.price::text AS price
       FROM salon_schedule_treatments st JOIN salon_schedules s ON s.id=st.schedule_id
       JOIN employees e ON e.id=st.employee_id JOIN persons ep ON ep.id=e.person_id
       JOIN customers c ON c.id=s.customer_id JOIN persons cp ON cp.id=c.person_id
@@ -73,7 +73,7 @@ export class FinanceRepository {
   async complete(input: z.infer<typeof completeTreatmentSchema>, userId: number) {
     return this.transaction(async (client) => {
       const { rows } = await client.query(`SELECT st.*, s.customer_id, s.schedule_started_at, s.status AS order_status,
-        ep.name AS employee_name, cp.name AS customer_name, COALESCE(st.treatment_name,t.name) AS treatment_name,
+        e.display_name AS employee_name, cp.name AS customer_name, COALESCE(st.treatment_name,t.name) AS treatment_name,
         (st.price * 100)::bigint AS cents,
         ($2::date <= (CURRENT_TIMESTAMP AT TIME ZONE 'America/Sao_Paulo')::date
           AND $2::date >= s.schedule_started_at::date) AS valid_date

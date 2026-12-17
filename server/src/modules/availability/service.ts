@@ -11,7 +11,7 @@ import { AvailabilityRequestSchema, DecisionSchema, addHour } from './schemas'
 import { validateUpcomingAvailability } from './validation'
 import z from 'zod'
 
-const select = `SELECT r.id,r.employee_id AS "employeeId",p.name AS "employeeName",r.kind,r.starts_at AS "startsAt",r.ends_at AS "endsAt",r.baseline_lunch::text AS "baselineLunch",r.reason,r.status,r.created_at AS "createdAt",r.decided_at AS "decidedAt",r.decision_reason AS "decisionReason",u.login AS "decidedBy",e.user_id AS "userId",
+const select = `SELECT r.id,r.employee_id AS "employeeId",e.display_name AS "employeeName",r.kind,r.starts_at AS "startsAt",r.ends_at AS "endsAt",r.baseline_lunch::text AS "baselineLunch",r.reason,r.status,r.created_at AS "createdAt",r.decided_at AS "decidedAt",r.decision_reason AS "decisionReason",u.login AS "decidedBy",e.user_id AS "userId",
  EXISTS(SELECT 1 FROM salon_schedule_treatments st JOIN salon_schedules s ON s.id=st.schedule_id WHERE st.employee_id=r.employee_id AND s.status NOT IN ('cancelled','completed') AND s.schedule_started_at<r.ends_at AND s.schedule_ended_at>r.starts_at) AS "hasConflict"
  FROM employee_availability_requests r JOIN employees e ON e.id=r.employee_id JOIN persons p ON p.id=e.person_id LEFT JOIN app_users u ON u.id=r.decided_by`
 export class AvailabilityService {
@@ -34,7 +34,7 @@ export class AvailabilityService {
     return (
       (
         await this.query(
-          `SELECT e.id,p.name,COALESCE((SELECT json_agg(json_build_object('weekday',weekday,'opensAt',opens_at,'closesAt',closes_at,'lunchStart',lunch_start) ORDER BY weekday) FROM employee_booking_hours WHERE employee_id=e.id),'[]') AS hours FROM employees e JOIN persons p ON p.id=e.person_id WHERE e.user_id=$1 AND e.is_active`,
+          `SELECT e.id,e.display_name AS name,COALESCE((SELECT json_agg(json_build_object('weekday',weekday,'opensAt',opens_at,'closesAt',closes_at,'lunchStart',lunch_start) ORDER BY weekday) FROM employee_booking_hours WHERE employee_id=e.id),'[]') AS hours FROM employees e JOIN persons p ON p.id=e.person_id WHERE e.user_id=$1 AND e.is_active`,
           [actor.id],
         )
       ).rows[0] ?? null
@@ -426,7 +426,7 @@ export class AvailabilityService {
   async blocks(actor: AppUser, start: string, end: string) {
     const rows = (
       await this.query(
-        `SELECT e.id AS "employeeId",p.name AS "employeeName",b.starts_at AS "startsAt",b.ends_at AS "endsAt",b.kind,b.request_id AS "requestId" FROM employees e JOIN persons p ON p.id=e.person_id CROSS JOIN LATERAL employee_calendar_blocks(e.id,$1,$2) b WHERE ($3::boolean OR (e.user_id=$4 AND e.is_active)) ORDER BY b.starts_at,e.id`,
+        `SELECT e.id AS "employeeId",e.display_name AS "employeeName",b.starts_at AS "startsAt",b.ends_at AS "endsAt",b.kind,b.request_id AS "requestId" FROM employees e JOIN persons p ON p.id=e.person_id CROSS JOIN LATERAL employee_calendar_blocks(e.id,$1,$2) b WHERE ($3::boolean OR (e.user_id=$4 AND e.is_active)) ORDER BY b.starts_at,e.id`,
         [start, end, salonWide(actor), actor.id],
       )
     ).rows

@@ -3,7 +3,7 @@ import { bookingError } from '../booking/service'
 export async function commissionPending(c: IGenericDatabaseClient, id: number) {
   return (
     await c.query(
-      `SELECT st.employee_id AS "employeeId",p.name AS "employeeName",st.treatment_name AS name FROM salon_schedule_treatments st JOIN employees e ON e.id=st.employee_id JOIN persons p ON p.id=e.person_id LEFT JOIN employee_commission_rates r ON r.employee_id=st.employee_id AND r.treatment_id=st.treatment_id WHERE st.schedule_id=$1 AND (r.standard_percent IS NULL OR r.package_percent IS NULL) ORDER BY st.id`,
+      `SELECT st.employee_id AS "employeeId",e.display_name AS "employeeName",st.treatment_name AS name FROM salon_schedule_treatments st JOIN employees e ON e.id=st.employee_id JOIN persons p ON p.id=e.person_id LEFT JOIN employee_commission_rates r ON r.employee_id=st.employee_id AND r.treatment_id=st.treatment_id WHERE st.schedule_id=$1 AND (r.standard_percent IS NULL OR r.package_percent IS NULL) ORDER BY st.id`,
       [id],
     )
   ).rows

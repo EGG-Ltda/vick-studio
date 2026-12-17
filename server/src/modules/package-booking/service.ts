@@ -405,7 +405,7 @@ export class PackageBookingService {
     ).rows[0]
     const rows = (
       await c.query(
-        'SELECT m.node_key AS key,s.schedule_started_at AS "startsAt",s.schedule_ended_at AS "endsAt",s.package_use_id IS NOT NULL AS included,st.treatment_name AS name,p.name AS "employeeName",CASE WHEN s.package_use_id IS NULL THEN s.total_price::float ELSE NULL END AS price,s.deposit_required::float AS deposit,s.deposit_due_at AS deadline FROM booking_group_members m JOIN salon_schedules s ON s.id=m.schedule_id JOIN salon_schedule_treatments st ON st.schedule_id=s.id JOIN employees e ON e.id=st.employee_id JOIN persons p ON p.id=e.person_id WHERE m.group_id=$1 ORDER BY s.schedule_started_at',
+        'SELECT m.node_key AS key,s.schedule_started_at AS "startsAt",s.schedule_ended_at AS "endsAt",s.package_use_id IS NOT NULL AS included,st.treatment_name AS name,e.display_name AS "employeeName",CASE WHEN s.package_use_id IS NULL THEN s.total_price::float ELSE NULL END AS price,s.deposit_required::float AS deposit,s.deposit_due_at AS deadline FROM booking_group_members m JOIN salon_schedules s ON s.id=m.schedule_id JOIN salon_schedule_treatments st ON st.schedule_id=s.id JOIN employees e ON e.id=st.employee_id JOIN persons p ON p.id=e.person_id WHERE m.group_id=$1 ORDER BY s.schedule_started_at',
         [id],
       )
     ).rows

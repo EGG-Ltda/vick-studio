@@ -95,6 +95,8 @@ export default function EmployeesPage() {
     [open, setOpen] = useState(false),
     [busy, setBusy] = useState(false),
     [loading, setLoading] = useState(true),
+    [employeesLoadError, setEmployeesLoadError] = useState(false),
+    [catalogLoadError, setCatalogLoadError] = useState(false),
     [search, setSearch] = useState(''),
     [error, setError] = useState(''),
     [revision, setRevision] = useState(0)
@@ -104,25 +106,30 @@ export default function EmployeesPage() {
   useEffect(() => {
     if (!canView) return
     const controller = new AbortController()
-    Promise.all([
-      bookingRequest<EmployeeData>('/booking/employees', {
-        signal: controller.signal,
-      }),
-      bookingRequest<{ treatments: BookingTreatment[] }>('/booking/catalog', {
-        signal: controller.signal,
-      }),
-    ])
-      .then(([employees, catalog]) => {
+    setLoading(true)
+    setEmployeesLoadError(false)
+    setCatalogLoadError(false)
+    const { signal } = controller
+
+    bookingRequest<EmployeeData>('/booking/employees', { signal })
+      .then((employees) => {
         if (!controller.signal.aborted) {
           setData(employees)
-          setTreatments(catalog.treatments)
         }
       })
-      .catch((cause) => {
-        if (!controller.signal.aborted) setError(cause.message)
+      .catch(() => {
+        if (!signal.aborted) setEmployeesLoadError(true)
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false)
+      })
+
+    bookingRequest<{ treatments: BookingTreatment[] }>('/booking/catalog', { signal })
+      .then((catalog) => {
+        if (!signal.aborted) setTreatments(catalog.treatments)
+      })
+      .catch(() => {
+        if (!signal.aborted) setCatalogLoadError(true)
       })
     return () => controller.abort()
   }, [canView, revision])
@@ -250,6 +257,15 @@ export default function EmployeesPage() {
       ) : (
         <>
           {!open && error && <p role="alert">{error}</p>}
+          {!open && employeesLoadError && (
+            <p role="alert">
+              Não foi possível carregar os funcionários e usuários de acesso.
+              {' '}
+              <button type="button" onClick={() => setRevision((value) => value + 1)}>
+                Tentar novamente
+              </button>
+            </p>
+          )}
           {loading && <p role="status">Carregando profissionais…</p>}
           {open && (
             <SalonModal
@@ -345,7 +361,10 @@ export default function EmployeesPage() {
                         }
                       >
                         <option value="">
-                          Selecione um usuário cadastrado
+                          {loading ? 'Carregando usuários…'
+                            : employeesLoadError && !data.users.length ? 'Falha ao carregar usuários'
+                            : data.users.length ? 'Selecione um usuário cadastrado'
+                            : 'Nenhum usuário ativo encontrado'}
                         </option>
                         {data.users.map((account) => (
                           <option key={account.id} value={account.id}>
@@ -354,6 +373,15 @@ export default function EmployeesPage() {
                         ))}
                       </SalonSelect>
                     </label>
+                    {employeesLoadError && (
+                      <p role="alert">
+                        Não foi possível atualizar os usuários de acesso.
+                        {' '}
+                        <button type="button" onClick={() => setRevision((value) => value + 1)}>
+                          Tentar novamente
+                        </button>
+                      </p>
+                    )}
                     <label>
                       Disponível para reservas
                       <SalonSelect
@@ -371,6 +399,9 @@ export default function EmployeesPage() {
                     </label>
                     <fieldset className="employee-options-group">
                       <legend>Procedimentos habilitados</legend>
+                      {catalogLoadError && (
+                        <p role="alert">Não foi possível carregar o catálogo de serviços.</p>
+                      )}
                       {treatments.map((treatment) => (
                         <label className="booking-choice" key={treatment.id}>
                           <SalonInput

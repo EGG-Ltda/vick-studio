@@ -316,13 +316,6 @@ function UsersPage() {
             </small>
             {resetError && <p role="alert">{resetError}</p>}
             <div className="modal-actions">
-              <button
-                type="button"
-                disabled={busy}
-                onClick={closePasswordReset}
-              >
-                Cancelar
-              </button>
               <button type="submit" className="primary-button" disabled={busy}>
                 {busy ? 'Definindo…' : 'Definir senha temporária'}
               </button>
@@ -470,16 +463,6 @@ function UsersPage() {
             )}
             {error && <p role="alert">{error}</p>}
             <div className="modal-actions">
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => {
-                  setShowForm(false)
-                  setPassword('')
-                }}
-              >
-                Cancelar
-              </button>
               <button type="submit" className="primary-button" disabled={busy}>
                 {busy
                   ? 'Salvando…'

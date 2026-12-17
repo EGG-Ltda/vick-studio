@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef } from 'react'
+import { useId } from 'react'
+import { FormDialog } from './FormDialog'
 import type { ReactNode } from 'react'
 
 type SalonModalProps = {
@@ -18,36 +19,13 @@ export function SalonModal({
   busy = false,
   size = 'standard',
 }: SalonModalProps) {
-  const dialogRef = useRef<HTMLDialogElement>(null)
   const titleId = useId()
   const descriptionId = useId()
-
-  useEffect(() => {
-    const dialog = dialogRef.current
-    const previousFocus = document.activeElement
-    dialog?.showModal()
-    dialog
-      ?.querySelector<HTMLElement>('input:not(:disabled):not(.salon-selection-native), button.salon-selection-trigger:not(:disabled), select:not(:disabled):not(.salon-selection-native)')
-      ?.focus()
-    return () => {
-      dialog?.close()
-      if (previousFocus instanceof HTMLElement) previousFocus.focus()
-    }
-  }, [])
-
   return (
-    <dialog
+    <FormDialog
       className={`salon-modal salon-modal--${size}`}
-      ref={dialogRef}
       aria-labelledby={titleId}
       aria-describedby={descriptionId}
-      onCancel={(event) => {
-        event.preventDefault()
-        if (!busy) onClose()
-      }}
-      onClick={(event) => {
-        if (event.target === event.currentTarget && !busy) onClose()
-      }}
     >
       <div className="salon-modal-panel">
         <header className="salon-modal-header">
@@ -68,6 +46,6 @@ export function SalonModal({
         </header>
         {children}
       </div>
-    </dialog>
+    </FormDialog>
   )
 }
